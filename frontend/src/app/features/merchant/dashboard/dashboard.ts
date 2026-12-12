@@ -1,8 +1,17 @@
 import { CommonModule, isPlatformBrowser } from '@angular/common';
-import { Component, OnInit, PLATFORM_ID, inject } from '@angular/core';
+import {
+  ChangeDetectorRef,
+  Component,
+  ElementRef,
+  OnDestroy,
+  OnInit,
+  PLATFORM_ID,
+  ViewChild,
+  inject,
+} from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
-import { finalize, forkJoin } from 'rxjs';
+import { MonoTypeOperatorFunction, finalize, forkJoin } from 'rxjs';
 
 import type {
   CoffeeShop,
@@ -15,6 +24,18 @@ import type {
 } from '../../../core/no9ta.models';
 import { No9taApiService } from '../../../core/no9ta-api.service';
 import { SessionService } from '../../../core/session.service';
+import { translateTransactionNote } from '../../../core/server-messages';
+import {
+  MAX_NAME_LENGTH,
+  MAX_POINTS_PER_PRODUCT,
+  formatPhone,
+  isEmailTaken,
+  isPhoneTaken,
+  isValidEmail,
+  normalizeEmail,
+  normalizeMoroccanPhone,
+  phoneSuffix,
+} from '../../../core/validators';
 import { No9taLogo } from '../../../shared/no9ta-logo/no9ta-logo';
 
 type DashboardTab = 'overview' | 'customers' | 'products' | 'transactions' | 'team';
@@ -26,6 +47,15 @@ interface Notice {
   text: string;
 }
 
+/** A destructive action waiting for the user to confirm it in the row. */
+interface PendingConfirm {
+  kind: 'archive-product' | 'remove-member';
+  id: string;
+}
+
+/** Success messages disappear after this delay (ms). */
+const SUCCESS_NOTICE_DURATION = 4000;
+
 @Component({
   selector: 'app-dashboard',
   standalone: true,
@@ -33,21 +63,32 @@ interface Notice {
   templateUrl: './dashboard.html',
   styleUrl: './dashboard.scss',
 })
-export class Dashboard implements OnInit {
+export class Dashboard implements OnInit, OnDestroy {
   readonly session = inject(SessionService);
 
   private readonly api = inject(No9taApiService);
   private readonly platformId = inject(PLATFORM_ID);
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
+  private readonly cdr = inject(ChangeDetectorRef);
   private readonly browser = isPlatformBrowser(this.platformId);
+
+  @ViewChild('productImageInput') private productImageInput?: ElementRef<HTMLInputElement>;
+
+  private noticeTimer: ReturnType<typeof setTimeout> | undefined;
+
+  readonly maxNameLength = MAX_NAME_LENGTH;
+  readonly maxPointsPerProduct = MAX_POINTS_PER_PRODUCT;
+  readonly formatPhone = formatPhone;
+
+  pendingConfirm: PendingConfirm | null = null;
 
   readonly navItems: { id: DashboardTab; label: string; icon: string }[] = [
     { id: 'overview', label: 'Vue globale', icon: '01' },
     { id: 'customers', label: 'Clients', icon: '02' },
     { id: 'products', label: 'Produits', icon: '03' },
     { id: 'transactions', label: 'Points', icon: '04' },
-    { id: 'team', label: 'Equipe', icon: '05' },
+    { id: 'team', label: 'Équipe', icon: '05' },
   ];
 
   activeTab: DashboardTab = 'overview';
@@ -78,7 +119,7 @@ export class Dashboard implements OnInit {
   productForm = {
     name: '',
     description: '',
-    price: 0,
+    price: null as number | null,
     pointsReward: 0,
     imageFile: null as File | null,
     previewUrl: '',
@@ -121,7 +162,7 @@ export class Dashboard implements OnInit {
   }
 
   get currentUserName(): string {
-    return this.session.user()?.name ?? 'Equipe No9ta';
+    return this.session.user()?.name ?? 'Équipe No9ta';
   }
 
   get canManageProducts(): boolean {
@@ -133,8 +174,14 @@ export class Dashboard implements OnInit {
     return this.activeShop?.role === 'OWNER';
   }
 
+  ngOnDestroy(): void {
+    clearTimeout(this.noticeTimer);
+  }
+
   setTab(tab: DashboardTab): void {
     this.activeTab = tab;
+    this.clearNotice();
+    this.pendingConfirm = null;
   }
 
   loadWorkspace(): void {
@@ -148,7 +195,7 @@ export class Dashboard implements OnInit {
 
     this.api
       .getCoffeeShops()
-      .pipe(finalize(() => (this.loading = false)))
+      .pipe(this.settle('loading'))
       .subscribe({
         next: ({ coffeeShops }) => {
           this.dataMode = 'api';
@@ -160,7 +207,7 @@ export class Dashboard implements OnInit {
           }
         },
         error: () => {
-          this.loadDemoWorkspace('Backend indisponible, demo locale activee.');
+          this.loadDemoWorkspace('Backend indisponible, démo locale activée.');
         },
       });
   }
@@ -177,7 +224,44 @@ export class Dashboard implements OnInit {
   }
 
   refresh(): void {
+    this.clearNotice();
+    this.pendingConfirm = null;
     this.loadWorkspace();
+  }
+
+  /** Customer label in the cashier dropdowns: name + end of phone, to tell homonyms apart. */
+  customerOptionLabel(customer: Customer): string {
+    const suffix = phoneSuffix(customer.phone);
+    const name = this.customerName(customer);
+
+    return customer.name?.trim() && suffix ? `${name} (...${suffix})` : name;
+  }
+
+  /** Second line of a transaction: product, otherwise the redeem note. */
+  transactionLabel(transaction: PointTransaction): string {
+    return transaction.product?.name ?? (this.transactionNote(transaction) || 'Opération manuelle');
+  }
+
+  /** Transaction note in French (older API versions wrote English notes). */
+  transactionNote(transaction: PointTransaction): string {
+    return transaction.note ? translateTransactionNote(transaction.note) : '';
+  }
+
+  /** "1 client", "3 clients", "0 client". */
+  plural(count: number, singular: string, pluralForm = `${singular}s`): string {
+    return `${count} ${count > 1 ? pluralForm : singular}`;
+  }
+
+  isConfirming(kind: PendingConfirm['kind'], id: string): boolean {
+    return this.pendingConfirm?.kind === kind && this.pendingConfirm.id === id;
+  }
+
+  askConfirm(kind: PendingConfirm['kind'], id: string): void {
+    this.pendingConfirm = { kind, id };
+  }
+
+  cancelConfirm(): void {
+    this.pendingConfirm = null;
   }
 
   createShop(): void {
@@ -202,7 +286,7 @@ export class Dashboard implements OnInit {
       this.shops = [shop, ...this.shops];
       this.activeShopId = shop.id;
       this.resetShopForm();
-      this.setNotice('success', 'Coffee shop cree en demo.');
+      this.setNotice('success', 'Coffee shop créé en démo.');
       return;
     }
 
@@ -213,13 +297,15 @@ export class Dashboard implements OnInit {
         phone: this.shopForm.phone.trim(),
         address: this.shopForm.address.trim(),
       })
-      .pipe(finalize(() => (this.busyAction = '')))
+      .pipe(this.settle())
       .subscribe({
-        next: ({ coffeeShop }) => {
+        next: ({ coffeeShop: created }) => {
+          // The creator is always OWNER; older backends did not send the role.
+          const coffeeShop: CoffeeShop = { ...created, role: created.role ?? 'OWNER' };
           this.shops = [coffeeShop, ...this.shops];
           this.activeShopId = coffeeShop.id;
           this.resetShopForm();
-          this.setNotice('success', 'Coffee shop cree.');
+          this.setNotice('success', 'Coffee shop créé.');
           this.loadShopData();
         },
         error: (error: unknown) => this.setNotice('danger', this.api.extractMessage(error)),
@@ -227,17 +313,38 @@ export class Dashboard implements OnInit {
   }
 
   createCustomer(): void {
-    const phone = this.customerForm.phone.trim();
+    const rawPhone = this.customerForm.phone.trim();
+    const name = this.customerForm.name.trim();
 
-    if (!this.activeShopId || !phone) {
-      this.setNotice('danger', 'Le telephone client est requis.');
+    if (!this.activeShopId || !rawPhone) {
+      this.setNotice('danger', 'Le téléphone client est requis.');
+      return;
+    }
+
+    const phone = normalizeMoroccanPhone(rawPhone);
+
+    if (!phone) {
+      this.setNotice(
+        'danger',
+        'Téléphone invalide : utilise un mobile marocain (+212 6XX XXX XXX, +212 7..., 06... ou 07...).',
+      );
+      return;
+    }
+
+    if (name.length > MAX_NAME_LENGTH) {
+      this.setNotice('danger', `Le nom ne doit pas dépasser ${MAX_NAME_LENGTH} caractères.`);
+      return;
+    }
+
+    if (isPhoneTaken(phone, this.customers.map((customer) => customer.phone))) {
+      this.setNotice('danger', 'Ce téléphone est déjà utilisé par un autre client.');
       return;
     }
 
     if (this.isDemoMode()) {
       const customer: Customer = {
         id: `demo-customer-${Date.now()}`,
-        name: this.customerForm.name.trim() || null,
+        name: name || null,
         phone,
         pointsBalance: 0,
         createdAt: new Date().toISOString(),
@@ -246,23 +353,23 @@ export class Dashboard implements OnInit {
       this.customers = [customer, ...this.customers];
       this.resetCustomerForm();
       this.refreshStatsFromLocal();
-      this.setNotice('success', 'Client ajoute.');
+      this.setNotice('success', 'Client ajouté.');
       return;
     }
 
     this.busyAction = 'customer';
     this.api
       .createCustomer(this.activeShopId, {
-        name: this.customerForm.name.trim(),
+        name,
         phone,
       })
-      .pipe(finalize(() => (this.busyAction = '')))
+      .pipe(this.settle())
       .subscribe({
         next: ({ customer }) => {
           this.customers = [customer, ...this.customers];
           this.resetCustomerForm();
           this.refreshStatsFromLocal();
-          this.setNotice('success', 'Client ajoute.');
+          this.setNotice('success', 'Client ajouté.');
         },
         error: (error: unknown) => this.setNotice('danger', this.api.extractMessage(error)),
       });
@@ -272,12 +379,24 @@ export class Dashboard implements OnInit {
     const input = event.target as HTMLInputElement;
     const file = input.files?.[0] ?? null;
 
-    if (this.productForm.previewUrl) {
-      URL.revokeObjectURL(this.productForm.previewUrl);
+    this.productForm.imageFile = file;
+    this.productForm.previewUrl = '';
+
+    if (!file) {
+      return;
     }
 
-    this.productForm.imageFile = file;
-    this.productForm.previewUrl = file ? URL.createObjectURL(file) : '';
+    // A data URL (not a blob: URL) never needs revoking, so the preview and the
+    // demo product keep working after the form is reset. In API mode the product
+    // list shows the imageUrl returned by the backend instead.
+    const reader = new FileReader();
+    reader.onload = () => {
+      if (this.productForm.imageFile === file) {
+        this.productForm.previewUrl = String(reader.result ?? '');
+        this.cdr.markForCheck();
+      }
+    };
+    reader.readAsDataURL(file);
   }
 
   createProduct(): void {
@@ -285,13 +404,16 @@ export class Dashboard implements OnInit {
     const price = Number(this.productForm.price);
     const pointsReward = Number(this.productForm.pointsReward);
 
-    if (!this.activeShopId || !name || !Number.isFinite(price) || price <= 0) {
+    if (!this.activeShopId || !name || this.productForm.price === null || !Number.isFinite(price) || price <= 0) {
       this.setNotice('danger', 'Nom et prix produit sont requis.');
       return;
     }
 
-    if (!Number.isInteger(pointsReward) || pointsReward < 0) {
-      this.setNotice('danger', 'Les points doivent etre un entier positif ou 0.');
+    if (!Number.isInteger(pointsReward) || pointsReward < 0 || pointsReward > MAX_POINTS_PER_PRODUCT) {
+      this.setNotice(
+        'danger',
+        `Les points doivent être un entier entre 0 et ${MAX_POINTS_PER_PRODUCT}.`,
+      );
       return;
     }
 
@@ -310,7 +432,7 @@ export class Dashboard implements OnInit {
       this.products = [product, ...this.products];
       this.resetProductForm();
       this.refreshStatsFromLocal();
-      this.setNotice('success', 'Produit ajoute.');
+      this.setNotice('success', 'Produit ajouté.');
       return;
     }
 
@@ -328,40 +450,42 @@ export class Dashboard implements OnInit {
         pointsReward,
         image: this.productForm.imageFile,
       })
-      .pipe(finalize(() => (this.busyAction = '')))
+      .pipe(this.settle())
       .subscribe({
         next: ({ product }) => {
           this.products = [product, ...this.products];
           this.resetProductForm();
           this.refreshStatsFromLocal();
-          this.setNotice('success', 'Produit ajoute.');
+          this.setNotice('success', 'Produit ajouté.');
         },
         error: (error: unknown) => this.setNotice('danger', this.api.extractMessage(error)),
       });
   }
 
   archiveProduct(product: Product): void {
+    this.pendingConfirm = null;
+
     if (!this.canManageProducts) {
-      this.setNotice('danger', 'Role insuffisant pour modifier les produits.');
+      this.setNotice('danger', 'Rôle insuffisant pour modifier les produits.');
       return;
     }
 
     if (this.isDemoMode()) {
       this.products = this.products.filter((item) => item.id !== product.id);
       this.refreshStatsFromLocal();
-      this.setNotice('success', 'Produit archive.');
+      this.setNotice('success', 'Produit archivé.');
       return;
     }
 
     this.busyAction = product.id;
     this.api
       .updateProduct(this.activeShopId, product.id, { isActive: false })
-      .pipe(finalize(() => (this.busyAction = '')))
+      .pipe(this.settle())
       .subscribe({
         next: () => {
           this.products = this.products.filter((item) => item.id !== product.id);
           this.refreshStatsFromLocal();
-          this.setNotice('success', 'Produit archive.');
+          this.setNotice('success', 'Produit archivé.');
         },
         error: (error: unknown) => this.setNotice('danger', this.api.extractMessage(error)),
       });
@@ -377,7 +501,12 @@ export class Dashboard implements OnInit {
     const customer = this.customers.find((item) => item.id === this.earnForm.customerId);
 
     if (!product || !customer) {
-      this.setNotice('danger', 'Selection invalide.');
+      this.setNotice('danger', 'Sélection invalide.');
+      return;
+    }
+
+    if (product.pointsReward <= 0) {
+      this.setNotice('danger', `${product.name} ne rapporte aucun point : aucune opération enregistrée.`);
       return;
     }
 
@@ -387,12 +516,12 @@ export class Dashboard implements OnInit {
         ...customer,
         pointsBalance: customer.pointsBalance + points,
       };
-      const transaction = this.buildTransaction('EARN', points, customer, product, `Produit: ${product.name}`);
+      const transaction = this.buildTransaction('EARN', points, customer, product, `Produit : ${product.name}`);
 
       this.replaceCustomer(updatedCustomer);
       this.transactions = [transaction, ...this.transactions];
       this.refreshStatsFromLocal();
-      this.setNotice('success', `${points} points ajoutes.`);
+      this.setNotice('success', `${points} points ajoutés.`);
       return;
     }
 
@@ -402,7 +531,7 @@ export class Dashboard implements OnInit {
         customerId: this.earnForm.customerId,
         productId: this.earnForm.productId,
       })
-      .pipe(finalize(() => (this.busyAction = '')))
+      .pipe(this.settle())
       .subscribe({
         next: ({ customer: updatedCustomer, transaction }) => {
           this.replaceCustomer(updatedCustomer);
@@ -415,7 +544,7 @@ export class Dashboard implements OnInit {
             ...this.transactions,
           ];
           this.refreshStatsFromLocal();
-          this.setNotice('success', `${product.pointsReward} points ajoutes.`);
+          this.setNotice('success', `${product.pointsReward} points ajoutés.`);
         },
         error: (error: unknown) => this.setNotice('danger', this.api.extractMessage(error)),
       });
@@ -458,7 +587,7 @@ export class Dashboard implements OnInit {
       this.transactions = [transaction, ...this.transactions];
       this.redeemForm.note = '';
       this.refreshStatsFromLocal();
-      this.setNotice('success', `${points} points utilises.`);
+      this.setNotice('success', `${points} points utilisés.`);
       return;
     }
 
@@ -469,7 +598,7 @@ export class Dashboard implements OnInit {
         points,
         note: this.redeemForm.note.trim(),
       })
-      .pipe(finalize(() => (this.busyAction = '')))
+      .pipe(this.settle())
       .subscribe({
         next: ({ customer: updatedCustomer, transaction }) => {
           this.replaceCustomer(updatedCustomer);
@@ -483,14 +612,14 @@ export class Dashboard implements OnInit {
           ];
           this.redeemForm.note = '';
           this.refreshStatsFromLocal();
-          this.setNotice('success', `${points} points utilises.`);
+          this.setNotice('success', `${points} points utilisés.`);
         },
         error: (error: unknown) => this.setNotice('danger', this.api.extractMessage(error)),
       });
   }
 
   addMember(): void {
-    const email = this.memberForm.email.trim().toLowerCase();
+    const email = normalizeEmail(this.memberForm.email);
 
     if (!this.activeShopId || !email) {
       this.setNotice('danger', 'Email membre requis.');
@@ -498,7 +627,27 @@ export class Dashboard implements OnInit {
     }
 
     if (!this.canManageTeam) {
-      this.setNotice('danger', 'Seul OWNER peut modifier equipe.');
+      this.setNotice('danger', "Seul le propriétaire peut modifier l'équipe.");
+      return;
+    }
+
+    if (!isValidEmail(email)) {
+      this.setNotice('danger', "Format d'email invalide (exemple : staff@no9ta.ma).");
+      return;
+    }
+
+    const ownerEmails = [
+      ...this.members.filter((member) => member.role === 'OWNER').map((member) => member.user.email),
+      this.session.user()?.email ?? '',
+    ].filter(Boolean);
+
+    if (isEmailTaken(email, ownerEmails)) {
+      this.setNotice('danger', 'Cet email est celui du propriétaire : il fait déjà partie de l\'équipe.');
+      return;
+    }
+
+    if (isEmailTaken(email, this.members.map((member) => member.user.email))) {
+      this.setNotice('danger', 'Ce membre fait déjà partie de l\'équipe.');
       return;
     }
 
@@ -517,19 +666,19 @@ export class Dashboard implements OnInit {
 
       this.members = [...this.members, member];
       this.memberForm.email = '';
-      this.setNotice('success', 'Membre ajoute.');
+      this.setNotice('success', 'Membre ajouté.');
       return;
     }
 
     this.busyAction = 'member';
     this.api
       .addMember(this.activeShopId, { email, role: this.memberForm.role })
-      .pipe(finalize(() => (this.busyAction = '')))
+      .pipe(this.settle())
       .subscribe({
         next: ({ membership }) => {
           this.members = [...this.members, membership];
           this.memberForm.email = '';
-          this.setNotice('success', 'Membre ajoute.');
+          this.setNotice('success', 'Membre ajouté.');
         },
         error: (error: unknown) => this.setNotice('danger', this.api.extractMessage(error)),
       });
@@ -544,43 +693,45 @@ export class Dashboard implements OnInit {
       this.members = this.members.map((item) =>
         item.id === member.id ? { ...item, role } : item,
       );
-      this.setNotice('success', 'Role mis a jour.');
+      this.setNotice('success', 'Rôle mis à jour.');
       return;
     }
 
     this.busyAction = member.id;
     this.api
       .updateMemberRole(this.activeShopId, member.id, role)
-      .pipe(finalize(() => (this.busyAction = '')))
+      .pipe(this.settle())
       .subscribe({
         next: ({ membership }) => {
           this.members = this.members.map((item) => (item.id === member.id ? membership : item));
-          this.setNotice('success', 'Role mis a jour.');
+          this.setNotice('success', 'Rôle mis à jour.');
         },
         error: (error: unknown) => this.setNotice('danger', this.api.extractMessage(error)),
       });
   }
 
   removeMember(member: Member): void {
+    this.pendingConfirm = null;
+
     if (member.role === 'OWNER') {
-      this.setNotice('danger', 'OWNER ne peut pas etre retire.');
+      this.setNotice('danger', 'OWNER ne peut pas être retiré.');
       return;
     }
 
     if (this.isDemoMode()) {
       this.members = this.members.filter((item) => item.id !== member.id);
-      this.setNotice('success', 'Membre retire.');
+      this.setNotice('success', 'Membre retiré.');
       return;
     }
 
     this.busyAction = member.id;
     this.api
       .removeMember(this.activeShopId, member.id)
-      .pipe(finalize(() => (this.busyAction = '')))
+      .pipe(this.settle())
       .subscribe({
         next: () => {
           this.members = this.members.filter((item) => item.id !== member.id);
-          this.setNotice('success', 'Membre retire.');
+          this.setNotice('success', 'Membre retiré.');
         },
         error: (error: unknown) => this.setNotice('danger', this.api.extractMessage(error)),
       });
@@ -606,12 +757,12 @@ export class Dashboard implements OnInit {
         caption: 'en circulation',
       },
       {
-        label: 'Gagnes',
+        label: 'Gagnés',
         value: this.formatInteger(stats.totalPointsEarned),
-        caption: 'points emis',
+        caption: 'points émis',
       },
       {
-        label: 'Utilises',
+        label: 'Utilisés',
         value: this.formatInteger(stats.totalPointsRedeemed),
         caption: 'points repris',
       },
@@ -623,11 +774,11 @@ export class Dashboard implements OnInit {
       return 'Client';
     }
 
-    return customer.name?.trim() || customer.phone;
+    return customer.name?.trim() || formatPhone(customer.phone);
   }
 
   productName(product?: Pick<Product, 'name'> | null): string {
-    return product?.name ?? 'Operation manuelle';
+    return product?.name ?? 'Opération manuelle';
   }
 
   formatMoney(value: number | string): string {
@@ -672,7 +823,7 @@ export class Dashboard implements OnInit {
       transactions: this.api.getTransactions(this.activeShopId),
       members: this.api.getMembers(this.activeShopId),
     })
-      .pipe(finalize(() => (this.loading = false)))
+      .pipe(this.settle('loading'))
       .subscribe({
         next: ({ stats, customers, products, transactions, members }) => {
           this.stats = stats.stats;
@@ -700,7 +851,7 @@ export class Dashboard implements OnInit {
 
     const products: Product[] = [
       { id: 'demo-product-1', name: 'Espresso', description: 'Shot intense', price: 18, imageUrl: null, pointsReward: 8, isActive: true, createdAt: createdAt(90) },
-      { id: 'demo-product-2', name: 'Latte', description: 'Cafe au lait', price: 28, imageUrl: null, pointsReward: 12, isActive: true, createdAt: createdAt(60) },
+      { id: 'demo-product-2', name: 'Latte', description: 'Café au lait', price: 28, imageUrl: null, pointsReward: 12, isActive: true, createdAt: createdAt(60) },
       { id: 'demo-product-3', name: 'Croissant', description: 'Viennoiserie du matin', price: 15, imageUrl: null, pointsReward: 6, isActive: true, createdAt: createdAt(24) },
     ];
 
@@ -708,7 +859,7 @@ export class Dashboard implements OnInit {
     this.shops = [
       {
         id: 'demo-shop',
-        name: 'No9ta Cafe',
+        name: 'No9ta Café',
         slug: 'no9ta-cafe',
         phone: '+212 522 000 000',
         address: 'Casablanca',
@@ -720,9 +871,9 @@ export class Dashboard implements OnInit {
     this.customers = customers;
     this.products = products;
     this.transactions = [
-      this.buildTransaction('EARN', 12, customers[0], products[1], 'Produit: Latte', createdAt(2)),
+      this.buildTransaction('EARN', 12, customers[0], products[1], 'Produit : Latte', createdAt(2)),
       this.buildTransaction('REDEEM', -30, customers[1], null, 'Boisson offerte', createdAt(5)),
-      this.buildTransaction('EARN', 8, customers[2], products[0], 'Produit: Espresso', createdAt(9)),
+      this.buildTransaction('EARN', 8, customers[2], products[0], 'Produit : Espresso', createdAt(9)),
     ];
     this.members = [
       {
@@ -820,22 +971,55 @@ export class Dashboard implements OnInit {
   }
 
   private resetProductForm(): void {
-    if (this.productForm.previewUrl) {
-      URL.revokeObjectURL(this.productForm.previewUrl);
-    }
-
     this.productForm = {
       name: '',
       description: '',
-      price: 0,
+      price: null,
       pointsReward: 0,
       imageFile: null,
       previewUrl: '',
     };
+
+    // ngModel does not drive file inputs: clear the selected file name by hand.
+    if (this.productImageInput) {
+      this.productImageInput.nativeElement.value = '';
+    }
+  }
+
+  /**
+   * Ends an HTTP call: clears the busy flag (or the loading flag) and refreshes the view.
+   * The app runs without zone.js, so HTTP callbacks do not trigger change detection alone.
+   */
+  private settle<T>(flag: 'busy' | 'loading' = 'busy'): MonoTypeOperatorFunction<T> {
+    return finalize(() => {
+      if (flag === 'loading') {
+        this.loading = false;
+      } else {
+        this.busyAction = '';
+      }
+
+      this.cdr.markForCheck();
+    });
   }
 
   private setNotice(tone: NoticeTone, text: string): void {
+    clearTimeout(this.noticeTimer);
     this.notice = { tone, text };
+
+    if (tone === 'success' && this.browser) {
+      const shown = this.notice;
+      this.noticeTimer = setTimeout(() => {
+        if (this.notice === shown) {
+          this.notice = null;
+          this.cdr.markForCheck();
+        }
+      }, SUCCESS_NOTICE_DURATION);
+    }
+  }
+
+  private clearNotice(): void {
+    clearTimeout(this.noticeTimer);
+    this.notice = null;
   }
 
   private isDemoMode(): boolean {

@@ -26,16 +26,26 @@ if (env.trustProxy > 0) {
 
 app.use(helmet());
 
+// In development the Angular dev server may run on any local port (4200, 20617, ...).
+const LOCAL_DEV_ORIGIN = /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/;
+
 app.use(
   cors({
     origin(origin, callback) {
       // Requests without an Origin header (curl, mobile apps, server-side rendering)
       // are allowed; browsers are restricted to the configured origins.
-      if (!origin || env.corsOrigins.includes(origin)) {
+      if (
+        !origin ||
+        env.corsOrigins.includes(origin) ||
+        (!env.isProduction && LOCAL_DEV_ORIGIN.test(origin))
+      ) {
         return callback(null, true);
       }
       callback(new Error("CORS_NOT_ALLOWED"));
     },
+    methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
+    allowedHeaders: ["Content-Type", "Authorization"],
+    maxAge: 600,
   })
 );
 

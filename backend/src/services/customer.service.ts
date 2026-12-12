@@ -1,4 +1,5 @@
 import { prisma } from "../config/prisma.js";
+import { normalizeMoroccanPhone } from "../utils/phone.js";
 
 interface CreateCustomerInput {
   name?: string;
@@ -24,17 +25,25 @@ export async function createCustomer(
     throw new Error("NOT_MEMBER");
   }
 
-  const existingCustomer =
-    await prisma.customer.findUnique({
-      where: {
-        coffeeShopId_phone: {
-          coffeeShopId,
-          phone: data.phone.trim(),
-        },
-      },
-    });
+  const phone = normalizeMoroccanPhone(data.phone);
 
-  if (existingCustomer) {
+  if (!phone) {
+    throw new Error("INVALID_PHONE");
+  }
+
+  // Compare against normalised numbers: customers created before normalisation
+  // may be stored as "+212 600 111 222" or "0600111222".
+  const existingPhones = await prisma.customer.findMany({
+    where: { coffeeShopId },
+    select: { phone: true },
+  });
+
+  const alreadyUsed = existingPhones.some(
+    (customer) =>
+      (normalizeMoroccanPhone(customer.phone) ?? customer.phone) === phone
+  );
+
+  if (alreadyUsed) {
     throw new Error("CUSTOMER_ALREADY_EXISTS");
   }
 
@@ -42,7 +51,7 @@ export async function createCustomer(
     data: {
       coffeeShopId,
       name: data.name?.trim() || null,
-      phone: data.phone.trim(),
+      phone,
     },
 
     select: {

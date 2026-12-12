@@ -1,5 +1,13 @@
 import { z } from "zod";
 
+import { normalizeMoroccanPhone } from "../utils/phone.js";
+
+/** Maximum length of a person's name (customers, users). */
+export const MAX_NAME_LENGTH = 80;
+
+/** Maximum points a single product can reward. */
+export const MAX_POINTS_PER_PRODUCT = 1000;
+
 const trimmed = (max: number) => z.string().trim().max(max);
 
 const optionalText = (max: number) =>
@@ -25,7 +33,25 @@ const phone = z
     "Phone must contain 6 to 20 digits (spaces, dots, dashes and a leading + are allowed)"
   );
 
-const shopRole = z.enum(["MANAGER", "STAFF"], {
+/** Customer phone: Moroccan mobile, stored normalised as +2126XXXXXXXX / +2127XXXXXXXX. */
+const customerPhone = z
+  .string()
+  .transform((value, ctx) => {
+    const normalized = normalizeMoroccanPhone(value);
+
+    if (!normalized) {
+      ctx.addIssue({
+        code: "custom",
+        message:
+          "Invalid phone number: use a Moroccan mobile (+212 6XX XXX XXX, +212 7..., 06... or 07...)",
+      });
+      return z.NEVER;
+    }
+
+    return normalized;
+  });
+
+const shopRole =z.enum(["MANAGER", "STAFF"], {
   message: "Role must be MANAGER or STAFF",
 });
 
@@ -37,7 +63,7 @@ const booleanish = z
 // ---- Auth -----------------------------------------------------------------
 
 export const registerSchema = z.object({
-  name: trimmed(100).min(2, "Name must contain at least 2 characters"),
+  name: trimmed(MAX_NAME_LENGTH).min(2, "Name must contain at least 2 characters"),
   email,
   password: z
     .string()
@@ -61,8 +87,8 @@ export const createCoffeeShopSchema = z.object({
 // ---- Customers ------------------------------------------------------------
 
 export const createCustomerSchema = z.object({
-  name: optionalText(100),
-  phone,
+  name: optionalText(MAX_NAME_LENGTH),
+  phone: customerPhone,
 });
 
 // ---- Members --------------------------------------------------------------
@@ -90,7 +116,7 @@ export const createProductSchema = z.object({
     .number({ message: "Points reward must be a number" })
     .int("Points reward must be a positive integer or 0")
     .min(0, "Points reward must be a positive integer or 0")
-    .max(100000)
+    .max(MAX_POINTS_PER_PRODUCT, `Points reward must be at most ${MAX_POINTS_PER_PRODUCT}`)
     .default(0),
 });
 
@@ -106,7 +132,7 @@ export const updateProductSchema = z.object({
       .number({ message: "Points reward must be a number" })
       .int()
       .min(0)
-      .max(100000)
+      .max(MAX_POINTS_PER_PRODUCT, `Points reward must be at most ${MAX_POINTS_PER_PRODUCT}`)
       .optional(),
     isActive: booleanish.optional(),
 });

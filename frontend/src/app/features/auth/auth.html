@@ -6,16 +6,16 @@
 
     <div class="auth-story">
       <p class="eyebrow">No9ta merchant</p>
-      <h1>Connecte ton equipe a un espace de fidelite rapide.</h1>
+      <h1>Connecte ton équipe à un espace de fidélité rapide.</h1>
       <p>
-        Gere tes clients, les points, les produits et l'equipe depuis une interface
-        preparee pour le backend existant.
+        Gère tes clients, les points, les produits et l'équipe depuis une interface
+        préparée pour le backend existant.
       </p>
     </div>
 
     <div class="auth-mini-dashboard">
       <div>
-        <span>Points gagnes</span>
+        <span>Points gagnés</span>
         <strong>2 840</strong>
       </div>
       <div>
@@ -56,6 +56,7 @@
             name="name"
             autocomplete="name"
             [(ngModel)]="form.name"
+            [attr.maxlength]="maxNameLength"
             placeholder="Walid"
           />
         </label>
@@ -79,7 +80,7 @@
           name="password"
           autocomplete="current-password"
           [(ngModel)]="form.password"
-          placeholder="8 caracteres minimum"
+          placeholder="8 caractères minimum"
         />
       </label>
 
@@ -88,12 +89,12 @@
       }
 
       <button type="submit" class="button button--primary button--full" [disabled]="loading">
-        {{ loading ? 'Chargement...' : mode === 'login' ? 'Se connecter' : 'Creer le compte' }}
+        {{ loading ? 'Chargement...' : mode === 'login' ? 'Se connecter' : 'Créer le compte' }}
       </button>
     </form>
 
     <button type="button" class="button button--ghost button--full" (click)="startDemo()">
-      Entrer en demo
+      Entrer en démo
     </button>
   </section>
 </main>

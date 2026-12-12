@@ -53,6 +53,21 @@ Toutes les variables sont documentées dans [`backend/.env.example`](backend/.en
 
 Le serveur refuse de démarrer si une variable obligatoire manque.
 
+## Nettoyer les données de test
+
+Les comptes de test utilisent des emails en `@example.com` ou `@no9ta.test`. Pour les supprimer
+avec leurs coffee shops (clients, produits, transactions, adhésions) et les images Cloudinary
+de ces produits :
+
+```bash
+cd backend
+npm run cleanup:test-data -- --dry-run   # affiche seulement ce qui serait supprimé
+npm run cleanup:test-data                # affiche, demande de taper « supprimer », puis supprime
+```
+
+Le script refuse de tourner avec `NODE_ENV=production`, et sur une base qui n'est pas locale
+(sauf `CLEANUP_ALLOW_REMOTE_DB=true`). Un shop qui a aussi un propriétaire réel est conservé.
+
 ## Mise en production
 
 1. **Backend** : `npm ci && npm run db:generate && npm run build && npm run db:migrate:deploy && npm start`,

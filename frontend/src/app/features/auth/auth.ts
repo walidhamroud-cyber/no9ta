@@ -1,4 +1,4 @@
-import { Component, inject } from '@angular/core';
+import { ChangeDetectorRef, Component, inject } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { finalize, switchMap } from 'rxjs';
@@ -6,6 +6,7 @@ import { finalize, switchMap } from 'rxjs';
 import type { AuthResponse } from '../../core/no9ta.models';
 import { No9taApiService } from '../../core/no9ta-api.service';
 import { SessionService } from '../../core/session.service';
+import { MAX_NAME_LENGTH, isValidEmail, normalizeEmail } from '../../core/validators';
 import { No9taLogo } from '../../shared/no9ta-logo/no9ta-logo';
 
 type AuthMode = 'login' | 'register';
@@ -21,6 +22,9 @@ export class AuthPage {
   private readonly api = inject(No9taApiService);
   private readonly router = inject(Router);
   private readonly session = inject(SessionService);
+  private readonly cdr = inject(ChangeDetectorRef);
+
+  readonly maxNameLength = MAX_NAME_LENGTH;
 
   mode: AuthMode = 'login';
   loading = false;
@@ -45,25 +49,36 @@ export class AuthPage {
       return;
     }
 
-    if (this.mode === 'register' && !this.form.name.trim()) {
-      this.error = 'Le nom est requis.';
+    if (!isValidEmail(this.form.email)) {
+      this.error = "Format d'email invalide (exemple : team@no9ta.ma).";
+      return;
+    }
+
+    if (this.mode === 'register' && this.form.name.trim().length < 2) {
+      this.error = 'Le nom doit contenir au moins 2 caractères.';
+      return;
+    }
+
+    if (this.mode === 'register' && this.form.name.trim().length > MAX_NAME_LENGTH) {
+      this.error = `Le nom ne doit pas dépasser ${MAX_NAME_LENGTH} caractères.`;
       return;
     }
 
     if (this.form.password.length < 8) {
-      this.error = 'Le mot de passe doit contenir au moins 8 caracteres.';
+      this.error = 'Le mot de passe doit contenir au moins 8 caractères.';
       return;
     }
 
     this.loading = true;
 
     const credentials = {
-      email: this.form.email.trim().toLowerCase(),
+      email: normalizeEmail(this.form.email),
       password: this.form.password,
     };
+    const mode = this.mode;
 
     const request =
-      this.mode === 'register'
+      mode === 'register'
         ? this.api
             .register({
               name: this.form.name.trim(),
@@ -72,12 +87,21 @@ export class AuthPage {
             .pipe(switchMap(() => this.api.login(credentials)))
         : this.api.login(credentials);
 
-    request.pipe(finalize(() => (this.loading = false))).subscribe({
-      next: (response) => this.completeLogin(response),
-      error: (error: unknown) => {
-        this.error = this.api.extractMessage(error);
-      },
-    });
+    // The app runs without zone.js: HTTP callbacks do not refresh the view by
+    // themselves, so mark it for check once the request settles (success or error).
+    request
+      .pipe(
+        finalize(() => {
+          this.loading = false;
+          this.cdr.markForCheck();
+        }),
+      )
+      .subscribe({
+        next: (response) => this.completeLogin(response),
+        error: (error: unknown) => {
+          this.error = this.api.extractAuthMessage(error, mode);
+        },
+      });
   }
 
   startDemo(): void {

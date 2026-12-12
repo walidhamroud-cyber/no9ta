@@ -1,5 +1,7 @@
 import { rateLimit } from "express-rate-limit";
 
+import { env } from "../config/env.js";
+
 /**
  * Brute-force protection for login: 10 attempts per IP every 15 minutes.
  * Successful logins are not counted.
@@ -15,10 +17,13 @@ export const loginLimiter = rateLimit({
   },
 });
 
-/** Limits account creation spam: 5 accounts per IP per hour. */
+/**
+ * Limits account creation spam: REGISTER_RATE_LIMIT accounts per IP per hour
+ * (5 by default in production, 1000 elsewhere).
+ */
 export const registerLimiter = rateLimit({
   windowMs: 60 * 60 * 1000,
-  limit: 5,
+  limit: env.registerRateLimit,
   standardHeaders: "draft-8",
   legacyHeaders: false,
   message: {

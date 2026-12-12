@@ -792,6 +792,46 @@ td {
   min-width: 150px;
 }
 
+/* .member-row is a flex row: the name/email block takes the free space,
+   the role picker keeps a compact fixed width. */
+.member-row > div {
+  flex: 1 1 auto;
+}
+
+.member-row select,
+.member-row .role-pill {
+  flex: 0 0 auto;
+}
+
+.member-row select {
+  width: 130px;
+  min-width: 0;
+}
+
+/* Long unbroken values (names, emails) must not stretch tables or rows. */
+.cell-wrap {
+  max-width: 320px;
+  overflow-wrap: anywhere;
+}
+
+.text-ellipsis {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Inline confirmation for destructive actions (archive, remove). */
+.row-confirm {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.button--danger {
+  background: var(--danger);
+  color: #ffffff;
+}
+
 .empty-text {
   margin: 0;
   border: 1px dashed var(--line);

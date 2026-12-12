@@ -63,6 +63,15 @@ export async function create(
 
     if (
       error instanceof Error &&
+      error.message === "INVALID_PHONE"
+    ) {
+      return res.status(400).json({
+        message: "Invalid phone number",
+      });
+    }
+
+    if (
+      error instanceof Error &&
       error.message === "NOT_MEMBER"
     ) {
       return res.status(403).json({

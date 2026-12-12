@@ -19,6 +19,7 @@ import type {
   User,
 } from './no9ta.models';
 import { environment } from '../../environments/environment';
+import { translateServerMessage } from './server-messages';
 import { SessionService } from './session.service';
 
 interface ApiErrorBody {
@@ -188,11 +189,41 @@ export class No9taApiService {
 
   extractMessage(error: unknown): string {
     if (error instanceof HttpErrorResponse) {
+      // status 0: the request never got an HTTP answer (API down, network, CORS refusal).
+      if (error.status === 0) {
+        return 'Serveur injoignable. Vérifie ta connexion ou réessaie dans un instant.';
+      }
+
+      if (error.status === 429) {
+        return 'Trop de tentatives. Réessaie dans quelques minutes.';
+      }
+
+      if (error.status >= 500) {
+        return 'Erreur du serveur. Réessaie dans un instant.';
+      }
+
       const body = error.error as ApiErrorBody | null;
-      return body?.message ?? 'Action impossible pour le moment.';
+      return body?.message
+        ? translateServerMessage(body.message)
+        : 'Action impossible pour le moment.';
     }
 
     return 'Action impossible pour le moment.';
+  }
+
+  /** Error message for the login / register screen. */
+  extractAuthMessage(error: unknown, mode: 'login' | 'register'): string {
+    if (error instanceof HttpErrorResponse) {
+      if (error.status === 401 && mode === 'login') {
+        return 'Identifiants invalides : email ou mot de passe incorrect.';
+      }
+
+      if (error.status === 409 && mode === 'register') {
+        return 'Un compte existe déjà avec cet email.';
+      }
+    }
+
+    return this.extractMessage(error);
   }
 
   private authOptions(): { headers: HttpHeaders } {
