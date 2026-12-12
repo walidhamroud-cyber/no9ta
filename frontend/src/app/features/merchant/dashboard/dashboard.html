@@ -1,0 +1,412 @@
+<main class="workspace-shell">
+  <aside class="sidebar">
+    <app-no9ta-logo size="sm" [showName]="true" />
+
+    <div class="shop-switcher">
+      <span>Workspace</span>
+      <strong>{{ activeShop?.name || 'No shop' }}</strong>
+    </div>
+
+    <nav class="side-nav" aria-label="Tableau de bord">
+      @for (item of navItems; track item.id) {
+        <button
+          type="button"
+          [class.is-active]="activeTab === item.id"
+          (click)="setTab(item.id)"
+        >
+          <span>{{ item.icon }}</span>
+          {{ item.label }}
+        </button>
+      }
+    </nav>
+
+    <button type="button" class="button button--ghost sidebar-logout" (click)="logout()">Sortir</button>
+  </aside>
+
+  <section class="workspace-main">
+    <header class="topbar">
+      <div>
+        <p class="eyebrow">{{ dataMode === 'demo' ? 'Mode demo' : 'Mode API' }}</p>
+        <h1>{{ activeShop?.name || 'Configurer votre coffee shop' }}</h1>
+      </div>
+
+      <div class="topbar-actions">
+        @if (shops.length > 0) {
+          <select name="activeShopId" [(ngModel)]="activeShopId" (ngModelChange)="selectShop($event)">
+            @for (shop of shops; track shop.id) {
+              <option [value]="shop.id">{{ shop.name }} - {{ shop.role }}</option>
+            }
+          </select>
+        }
+
+        <button type="button" class="button button--secondary" (click)="refresh()" [disabled]="loading">
+          Actualiser
+        </button>
+      </div>
+    </header>
+
+    @if (notice) {
+      <p class="notice" [class.notice--success]="notice.tone === 'success'" [class.notice--danger]="notice.tone === 'danger'">
+        {{ notice.text }}
+      </p>
+    }
+
+    @if (loading) {
+      <div class="loading-band">Chargement...</div>
+    } @else if (!activeShop) {
+      <section class="empty-workspace">
+        <div>
+          <p class="eyebrow">Premier espace</p>
+          <h2>Creer un coffee shop</h2>
+          <p>Ajoute le nom, le telephone et l'adresse pour commencer a gerer les points.</p>
+        </div>
+
+        <form class="inline-form" (ngSubmit)="createShop()">
+          <input name="shopName" type="text" [(ngModel)]="shopForm.name" placeholder="Nom du coffee shop" />
+          <input name="shopPhone" type="tel" [(ngModel)]="shopForm.phone" placeholder="Telephone" />
+          <input name="shopAddress" type="text" [(ngModel)]="shopForm.address" placeholder="Adresse" />
+          <button type="submit" class="button button--primary" [disabled]="busyAction === 'shop'">Creer</button>
+        </form>
+      </section>
+    } @else {
+      @switch (activeTab) {
+        @case ('overview') {
+          <section class="kpi-grid">
+            @for (tile of statTiles(); track tile.label) {
+              <article class="kpi-card">
+                <span>{{ tile.label }}</span>
+                <strong>{{ tile.value }}</strong>
+                <small>{{ tile.caption }}</small>
+              </article>
+            }
+          </section>
+
+          <section class="dashboard-grid">
+            <article class="panel">
+              <div class="panel-head">
+                <div>
+                  <p class="eyebrow">Caisse</p>
+                  <h2>Ajouter des points</h2>
+                </div>
+              </div>
+
+              <form class="form-stack" (ngSubmit)="earnPoints()">
+                <label>
+                  Client
+                  <select name="earnCustomer" [(ngModel)]="earnForm.customerId">
+                    @for (customer of customers; track customer.id) {
+                      <option [value]="customer.id">{{ customerName(customer) }} - {{ customer.pointsBalance }} pts</option>
+                    }
+                  </select>
+                </label>
+
+                <label>
+                  Produit
+                  <select name="earnProduct" [(ngModel)]="earnForm.productId">
+                    @for (product of products; track product.id) {
+                      <option [value]="product.id">{{ product.name }} - +{{ product.pointsReward }} pts</option>
+                    }
+                  </select>
+                </label>
+
+                <button type="submit" class="button button--primary" [disabled]="busyAction === 'earn'">
+                  Valider les points
+                </button>
+              </form>
+            </article>
+
+            <article class="panel">
+              <div class="panel-head">
+                <div>
+                  <p class="eyebrow">Rachat</p>
+                  <h2>Utiliser un solde</h2>
+                </div>
+              </div>
+
+              <form class="form-stack" (ngSubmit)="redeemPoints()">
+                <label>
+                  Client
+                  <select name="redeemCustomer" [(ngModel)]="redeemForm.customerId">
+                    @for (customer of customers; track customer.id) {
+                      <option [value]="customer.id">{{ customerName(customer) }} - {{ customer.pointsBalance }} pts</option>
+                    }
+                  </select>
+                </label>
+
+                <label>
+                  Points
+                  <input name="redeemPoints" type="number" min="1" step="1" [(ngModel)]="redeemForm.points" />
+                </label>
+
+                <label>
+                  Note
+                  <input name="redeemNote" type="text" [(ngModel)]="redeemForm.note" placeholder="Boisson offerte" />
+                </label>
+
+                <button type="submit" class="button button--secondary" [disabled]="busyAction === 'redeem'">
+                  Utiliser
+                </button>
+              </form>
+            </article>
+
+            <article class="panel panel--wide">
+              <div class="panel-head">
+                <div>
+                  <p class="eyebrow">Derniere activite</p>
+                  <h2>Transactions recentes</h2>
+                </div>
+                <button type="button" class="text-link" (click)="setTab('transactions')">Tout voir</button>
+              </div>
+
+              <div class="transaction-list">
+                @for (transaction of transactions.slice(0, 5); track transaction.id) {
+                  <div class="transaction-row">
+                    <span class="status-dot" [class.status-dot--redeem]="transaction.type === 'REDEEM'" [class.status-dot--earn]="transaction.type === 'EARN'"></span>
+                    <div>
+                      <strong>{{ customerName(transaction.customer) }}</strong>
+                      <small>{{ productName(transaction.product) }} - {{ formatDate(transaction.createdAt) }}</small>
+                    </div>
+                    <b [class.is-negative]="transaction.points < 0">{{ transaction.points > 0 ? '+' : '' }}{{ transaction.points }} pts</b>
+                  </div>
+                } @empty {
+                  <p class="empty-text">Aucune transaction.</p>
+                }
+              </div>
+            </article>
+          </section>
+        }
+
+        @case ('customers') {
+          <section class="content-grid">
+            <article class="panel">
+              <div class="panel-head">
+                <div>
+                  <p class="eyebrow">Nouveau client</p>
+                  <h2>Inscription rapide</h2>
+                </div>
+              </div>
+
+              <form class="form-stack" (ngSubmit)="createCustomer()">
+                <label>
+                  Nom
+                  <input name="customerName" type="text" [(ngModel)]="customerForm.name" placeholder="Amina Benali" />
+                </label>
+                <label>
+                  Telephone
+                  <input name="customerPhone" type="tel" [(ngModel)]="customerForm.phone" placeholder="+212 600 000 000" />
+                </label>
+                <button type="submit" class="button button--primary" [disabled]="busyAction === 'customer'">Ajouter</button>
+              </form>
+            </article>
+
+            <article class="panel panel--wide">
+              <div class="panel-head">
+                <div>
+                  <p class="eyebrow">Base client</p>
+                  <h2>{{ customers.length }} clients</h2>
+                </div>
+              </div>
+
+              <div class="table-wrap">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>Client</th>
+                      <th>Telephone</th>
+                      <th>Points</th>
+                      <th>Inscrit</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    @for (customer of customers; track customer.id) {
+                      <tr>
+                        <td>{{ customerName(customer) }}</td>
+                        <td>{{ customer.phone }}</td>
+                        <td><strong>{{ customer.pointsBalance }} pts</strong></td>
+                        <td>{{ formatDate(customer.createdAt) }}</td>
+                      </tr>
+                    } @empty {
+                      <tr>
+                        <td colspan="4">Aucun client.</td>
+                      </tr>
+                    }
+                  </tbody>
+                </table>
+              </div>
+            </article>
+          </section>
+        }
+
+        @case ('products') {
+          <section class="content-grid">
+            <article class="panel">
+              <div class="panel-head">
+                <div>
+                  <p class="eyebrow">Catalogue</p>
+                  <h2>Nouveau produit</h2>
+                </div>
+              </div>
+
+              <form class="form-stack" (ngSubmit)="createProduct()">
+                <label>
+                  Nom
+                  <input name="productName" type="text" [(ngModel)]="productForm.name" placeholder="Latte" />
+                </label>
+                <label>
+                  Description
+                  <textarea name="productDescription" rows="3" [(ngModel)]="productForm.description" placeholder="Cafe au lait"></textarea>
+                </label>
+                <div class="split-fields">
+                  <label>
+                    Prix
+                    <input name="productPrice" type="number" min="1" step="0.01" [(ngModel)]="productForm.price" />
+                  </label>
+                  <label>
+                    Points
+                    <input name="productPoints" type="number" min="0" step="1" [(ngModel)]="productForm.pointsReward" />
+                  </label>
+                </div>
+                <label>
+                  Image
+                  <input type="file" name="productImage" accept="image/*" (change)="selectProductImage($event)" />
+                </label>
+
+                @if (productForm.previewUrl) {
+                  <img class="image-preview" [src]="productForm.previewUrl" alt="Apercu produit" />
+                }
+
+                <button type="submit" class="button button--primary" [disabled]="busyAction === 'product' || !canManageProducts">
+                  Ajouter
+                </button>
+              </form>
+            </article>
+
+            <article class="panel panel--wide">
+              <div class="panel-head">
+                <div>
+                  <p class="eyebrow">Produits actifs</p>
+                  <h2>{{ products.length }} articles</h2>
+                </div>
+              </div>
+
+              <div class="product-list">
+                @for (product of products; track product.id) {
+                  <div class="product-row">
+                    @if (product.imageUrl) {
+                      <img [src]="product.imageUrl" [alt]="product.name" />
+                    } @else {
+                      <span class="product-fallback">{{ product.name.charAt(0) }}</span>
+                    }
+                    <div>
+                      <strong>{{ product.name }}</strong>
+                      <small>{{ product.description || 'Sans description' }}</small>
+                    </div>
+                    <span>{{ formatMoney(product.price) }}</span>
+                    <b>+{{ product.pointsReward }} pts</b>
+                    <button type="button" class="button button--ghost" (click)="archiveProduct(product)" [disabled]="busyAction === product.id || !canManageProducts">
+                      Archiver
+                    </button>
+                  </div>
+                } @empty {
+                  <p class="empty-text">Aucun produit actif.</p>
+                }
+              </div>
+            </article>
+          </section>
+        }
+
+        @case ('transactions') {
+          <section class="panel">
+            <div class="panel-head">
+              <div>
+                <p class="eyebrow">Historique</p>
+                <h2>{{ stats?.totalTransactions || transactions.length }} transactions</h2>
+              </div>
+            </div>
+
+            <div class="transaction-list transaction-list--full">
+              @for (transaction of transactions; track transaction.id) {
+                <div class="transaction-row">
+                  <span class="status-dot" [class.status-dot--redeem]="transaction.type === 'REDEEM'" [class.status-dot--earn]="transaction.type === 'EARN'"></span>
+                  <div>
+                    <strong>{{ customerName(transaction.customer) }}</strong>
+                    <small>{{ productName(transaction.product) }} - {{ transaction.note || transaction.type }}</small>
+                  </div>
+                  <span>{{ formatDate(transaction.createdAt) }}</span>
+                  <b [class.is-negative]="transaction.points < 0">{{ transaction.points > 0 ? '+' : '' }}{{ transaction.points }} pts</b>
+                </div>
+              } @empty {
+                <p class="empty-text">Aucune transaction.</p>
+              }
+            </div>
+          </section>
+        }
+
+        @case ('team') {
+          <section class="content-grid">
+            <article class="panel">
+              <div class="panel-head">
+                <div>
+                  <p class="eyebrow">Acces</p>
+                  <h2>Ajouter un membre</h2>
+                </div>
+              </div>
+
+              <form class="form-stack" (ngSubmit)="addMember()">
+                <label>
+                  Email
+                  <input name="memberEmail" type="email" [(ngModel)]="memberForm.email" placeholder="staff@no9ta.ma" />
+                </label>
+                <label>
+                  Role
+                  <select name="memberRole" [(ngModel)]="memberForm.role">
+                    <option value="STAFF">STAFF</option>
+                    <option value="MANAGER">MANAGER</option>
+                  </select>
+                </label>
+                <button type="submit" class="button button--primary" [disabled]="busyAction === 'member' || !canManageTeam">
+                  Ajouter
+                </button>
+              </form>
+            </article>
+
+            <article class="panel panel--wide">
+              <div class="panel-head">
+                <div>
+                  <p class="eyebrow">Equipe</p>
+                  <h2>{{ members.length }} membres</h2>
+                </div>
+              </div>
+
+              <div class="member-list">
+                @for (member of members; track member.id) {
+                  <div class="member-row">
+                    <div>
+                      <strong>{{ member.user.name }}</strong>
+                      <small>{{ member.user.email }}</small>
+                    </div>
+
+                    @if (member.role === 'OWNER') {
+                      <span class="role-pill">OWNER</span>
+                    } @else {
+                      <select [name]="'role-' + member.id" [ngModel]="member.role" (ngModelChange)="updateMemberRole(member, $event)" [disabled]="!canManageTeam">
+                        <option value="STAFF">STAFF</option>
+                        <option value="MANAGER">MANAGER</option>
+                      </select>
+                    }
+
+                    <button type="button" class="button button--ghost" (click)="removeMember(member)" [disabled]="member.role === 'OWNER' || !canManageTeam">
+                      Retirer
+                    </button>
+                  </div>
+                } @empty {
+                  <p class="empty-text">Aucun membre.</p>
+                }
+              </div>
+            </article>
+          </section>
+        }
+      }
+    }
+  </section>
+</main>

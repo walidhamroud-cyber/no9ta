@@ -1,0 +1,99 @@
+<main class="auth-shell">
+  <section class="auth-brand">
+    <a routerLink="/onboarding" class="brand-link" aria-label="No9ta accueil">
+      <app-no9ta-logo size="sm" [showName]="true" />
+    </a>
+
+    <div class="auth-story">
+      <p class="eyebrow">No9ta merchant</p>
+      <h1>Connecte ton equipe a un espace de fidelite rapide.</h1>
+      <p>
+        Gere tes clients, les points, les produits et l'equipe depuis une interface
+        preparee pour le backend existant.
+      </p>
+    </div>
+
+    <div class="auth-mini-dashboard">
+      <div>
+        <span>Points gagnes</span>
+        <strong>2 840</strong>
+      </div>
+      <div>
+        <span>Clients actifs</span>
+        <strong>168</strong>
+      </div>
+      <div>
+        <span>Rachat moyen</span>
+        <strong>45 pts</strong>
+      </div>
+    </div>
+  </section>
+
+  <section class="auth-panel" aria-label="Authentification">
+    <div class="segment-control" role="tablist" aria-label="Mode authentification">
+      <button
+        type="button"
+        [class.is-active]="mode === 'login'"
+        (click)="setMode('login')"
+      >
+        Connexion
+      </button>
+      <button
+        type="button"
+        [class.is-active]="mode === 'register'"
+        (click)="setMode('register')"
+      >
+        Inscription
+      </button>
+    </div>
+
+    <form class="form-stack" (ngSubmit)="submit()">
+      @if (mode === 'register') {
+        <label>
+          Nom
+          <input
+            type="text"
+            name="name"
+            autocomplete="name"
+            [(ngModel)]="form.name"
+            placeholder="Walid"
+          />
+        </label>
+      }
+
+      <label>
+        Email
+        <input
+          type="email"
+          name="email"
+          autocomplete="email"
+          [(ngModel)]="form.email"
+          placeholder="team@no9ta.ma"
+        />
+      </label>
+
+      <label>
+        Mot de passe
+        <input
+          type="password"
+          name="password"
+          autocomplete="current-password"
+          [(ngModel)]="form.password"
+          placeholder="8 caracteres minimum"
+        />
+      </label>
+
+      @if (error) {
+        <p class="notice notice--danger">{{ error }}</p>
+      }
+
+      <button type="submit" class="button button--primary button--full" [disabled]="loading">
+        {{ loading ? 'Chargement...' : mode === 'login' ? 'Se connecter' : 'Creer le compte' }}
+      </button>
+    </form>
+
+    <button type="button" class="button button--ghost button--full" (click)="startDemo()">
+      Entrer en demo
+    </button>
+  </section>
+</main>

@@ -1,0 +1,77 @@
+<main class="onboarding-shell">
+  <header class="public-header">
+    <app-no9ta-logo size="sm" [showName]="true" />
+
+    <nav class="public-actions" aria-label="Navigation principale">
+      <a routerLink="/auth" class="text-link">Connexion</a>
+      <button type="button" class="button button--ghost" (click)="startDemo()">Demo</button>
+    </nav>
+  </header>
+
+  <section class="onboarding-grid">
+    <div class="onboarding-copy">
+      <p class="eyebrow">Programme fidelite cafe</p>
+      <h1>La fidelite client, claire du comptoir au tableau de bord.</h1>
+      <p>
+        No9ta aide les coffee shops a inscrire leurs clients, vendre les bons produits,
+        attribuer les points et suivre l'activite en temps reel.
+      </p>
+
+      <div class="action-row">
+        <a routerLink="/auth" class="button button--primary">Commencer</a>
+        <button type="button" class="button button--secondary" (click)="startDemo()">Voir le demo</button>
+      </div>
+
+      <dl class="metric-strip">
+        <div>
+          <dt>Clients</dt>
+          <dd>1.2k</dd>
+        </div>
+        <div>
+          <dt>Points actifs</dt>
+          <dd>48k</dd>
+        </div>
+        <div>
+          <dt>Produits</dt>
+          <dd>24</dd>
+        </div>
+      </dl>
+    </div>
+
+    <div class="app-preview" aria-label="Apercu No9ta">
+      <div class="preview-bar">
+        <span>No9ta Cafe</span>
+        <strong>OWNER</strong>
+      </div>
+
+      <div class="preview-metrics">
+        <div>
+          <span>Solde actif</span>
+          <strong>18 420 pts</strong>
+        </div>
+        <div>
+          <span>Transactions</span>
+          <strong>312</strong>
+        </div>
+      </div>
+
+      <div class="preview-ledger">
+        <div>
+          <span class="status-dot status-dot--earn"></span>
+          <p>Amina Benali</p>
+          <strong>+12 pts</strong>
+        </div>
+        <div>
+          <span class="status-dot status-dot--redeem"></span>
+          <p>Youssef Alaoui</p>
+          <strong>-30 pts</strong>
+        </div>
+        <div>
+          <span class="status-dot status-dot--earn"></span>
+          <p>Sarah Idrissi</p>
+          <strong>+8 pts</strong>
+        </div>
+      </div>
+    </div>
+  </section>
+</main>

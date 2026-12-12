@@ -1,0 +1,96 @@
+:host {
+  display: inline-flex;
+}
+
+.no9ta-logo {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.no9ta-logo__mark {
+  position: relative;
+  display: inline-flex;
+  width: 78px;
+  height: 92px;
+  align-items: center;
+  justify-content: center;
+}
+
+.no9ta-logo__nine {
+  background: linear-gradient(135deg, #ff8a00 0%, #ff3d81 52%, #7b2ff7 100%);
+  background-clip: text;
+  color: transparent;
+  font-size: 88px;
+  font-weight: 800;
+  line-height: 1;
+}
+
+.no9ta-logo__point {
+  position: absolute;
+  top: -4px;
+  left: 50%;
+  z-index: 1;
+  width: 16px;
+  height: 16px;
+  border-radius: 999px;
+  background: linear-gradient(135deg, #ff8a00, #ff3d81, #7b2ff7);
+  box-shadow: 0 8px 20px rgb(255 61 129 / 28%);
+  transform: translateX(-50%);
+}
+
+.no9ta-logo__name {
+  color: #0f172a;
+  font-size: 23px;
+  font-weight: 800;
+  letter-spacing: 0;
+  line-height: 1;
+}
+
+.no9ta-logo--sm {
+  gap: 8px;
+}
+
+.no9ta-logo--sm .no9ta-logo__mark {
+  width: 36px;
+  height: 43px;
+}
+
+.no9ta-logo--sm .no9ta-logo__nine {
+  font-size: 42px;
+}
+
+.no9ta-logo--sm .no9ta-logo__point {
+  top: -2px;
+  width: 8px;
+  height: 8px;
+  box-shadow: 0 5px 12px rgb(255 61 129 / 24%);
+}
+
+.no9ta-logo--sm .no9ta-logo__name {
+  font-size: 16px;
+}
+
+.no9ta-logo--lg {
+  flex-direction: column;
+  gap: 12px;
+}
+
+.no9ta-logo--lg .no9ta-logo__mark {
+  width: 112px;
+  height: 134px;
+}
+
+.no9ta-logo--lg .no9ta-logo__nine {
+  font-size: 128px;
+}
+
+.no9ta-logo--lg .no9ta-logo__point {
+  top: -8px;
+  width: 22px;
+  height: 22px;
+}
+
+.no9ta-logo--lg .no9ta-logo__name {
+  font-size: 30px;
+}

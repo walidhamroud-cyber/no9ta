@@ -1,0 +1,124 @@
+generator client {
+  provider     = "prisma-client"
+  output       = "../generated/prisma"
+  moduleFormat = "cjs"
+}
+
+datasource db {
+  provider = "mysql"
+}
+
+enum PlatformRole {
+  USER
+  ADMIN
+}
+
+enum ShopRole {
+  OWNER
+  MANAGER
+  STAFF
+}
+
+enum PointTransactionType {
+  EARN
+  REDEEM
+  ADJUSTMENT
+}
+
+model User {
+  id           String             @id @default(cuid())
+  name         String
+  email        String             @unique
+  passwordHash String
+  role         PlatformRole       @default(USER)
+  memberships  CoffeeShopMember[]
+  createdAt    DateTime           @default(now())
+  updatedAt    DateTime           @updatedAt
+}
+
+model CoffeeShop {
+  id      String  @id @default(cuid())
+  name    String
+  slug    String  @unique
+  phone   String?
+  address String?
+
+  members      CoffeeShopMember[]
+  products     Product[]
+  customers    Customer[]
+  transactions PointTransaction[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model CoffeeShopMember {
+  id           String   @id @default(cuid())
+  userId       String
+  coffeeShopId String
+  role         ShopRole
+
+  user       User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  coffeeShop CoffeeShop @relation(fields: [coffeeShopId], references: [id], onDelete: Cascade)
+
+  createdAt DateTime @default(now())
+
+  @@unique([userId, coffeeShopId])
+  @@index([coffeeShopId])
+}
+
+model Product {
+  id           String  @id @default(cuid())
+  coffeeShopId String
+  name         String
+  description  String?
+  price        Decimal @db.Decimal(10, 2)
+  imageUrl     String
+  imagePublicId String
+  pointsReward Int     @default(0)
+  isActive     Boolean @default(true)
+
+  coffeeShop   CoffeeShop         @relation(fields: [coffeeShopId], references: [id], onDelete: Cascade)
+  transactions PointTransaction[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([coffeeShopId, isActive])
+}
+
+model Customer {
+  id            String  @id @default(cuid())
+  coffeeShopId  String
+  name          String?
+  phone         String
+  pointsBalance Int     @default(0)
+
+  coffeeShop   CoffeeShop         @relation(fields: [coffeeShopId], references: [id], onDelete: Cascade)
+  transactions PointTransaction[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([coffeeShopId, phone])
+  @@index([coffeeShopId])
+}
+
+model PointTransaction {
+  id           String               @id @default(cuid())
+  customerId   String
+  coffeeShopId String
+  productId    String?
+  type         PointTransactionType
+  points       Int
+  note         String?
+
+  customer   Customer   @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  coffeeShop CoffeeShop @relation(fields: [coffeeShopId], references: [id], onDelete: Cascade)
+  product    Product?   @relation(fields: [productId], references: [id], onDelete: SetNull)
+
+  createdAt DateTime @default(now())
+
+  @@index([customerId, createdAt])
+  @@index([coffeeShopId, createdAt])
+}

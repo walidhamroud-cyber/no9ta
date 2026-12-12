@@ -1,0 +1,15 @@
+<div
+  class="no9ta-logo"
+  [class.no9ta-logo--sm]="size === 'sm'"
+  [class.no9ta-logo--lg]="size === 'lg'"
+  aria-label="Logo No9ta"
+>
+  <span class="no9ta-logo__mark" aria-hidden="true">
+    <span class="no9ta-logo__point"></span>
+    <span class="no9ta-logo__nine">9</span>
+  </span>
+
+  @if (showName) {
+    <span class="no9ta-logo__name">NO9TA</span>
+  }
+</div>
