@@ -9,11 +9,15 @@ import {
   authenticateToken,
 } from "../middlewares/auth.middleware.js";
 
+import { validateBody } from "../middlewares/validate.middleware.js";
+import { createCustomerSchema } from "../validation/schemas.js";
+
 const router = Router();
 
 router.post(
   "/:coffeeShopId/customers",
   authenticateToken,
+  validateBody(createCustomerSchema),
   create
 );
 router.get(

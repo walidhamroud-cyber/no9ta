@@ -11,11 +11,18 @@ import {
   authenticateToken,
 } from "../middlewares/auth.middleware.js";
 
+import { validateBody } from "../middlewares/validate.middleware.js";
+import {
+  addMemberSchema,
+  updateMemberRoleSchema,
+} from "../validation/schemas.js";
+
 const router = Router();
 
 router.post(
   "/:coffeeShopId/members",
   authenticateToken,
+  validateBody(addMemberSchema),
   addMember
 );
 
@@ -28,6 +35,7 @@ router.get(
 router.patch(
   "/:coffeeShopId/members/:memberId",
   authenticateToken,
+  validateBody(updateMemberRoleSchema),
   updateRole
 );
 

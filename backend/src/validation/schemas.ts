@@ -1,0 +1,131 @@
+import { z } from "zod";
+
+const trimmed = (max: number) => z.string().trim().max(max);
+
+const optionalText = (max: number) =>
+  z
+    .string()
+    .trim()
+    .max(max)
+    .optional()
+    .transform((value) => (value === "" ? undefined : value));
+
+const email = z
+  .string()
+  .trim()
+  .toLowerCase()
+  .pipe(z.email({ message: "Invalid email address" }))
+  .refine((value) => value.length <= 254, "Email is too long");
+
+const phone = z
+  .string()
+  .trim()
+  .regex(
+    /^\+?[0-9\s.-]{6,20}$/,
+    "Phone must contain 6 to 20 digits (spaces, dots, dashes and a leading + are allowed)"
+  );
+
+const shopRole = z.enum(["MANAGER", "STAFF"], {
+  message: "Role must be MANAGER or STAFF",
+});
+
+/** Accepts booleans as well as "true"/"false" strings (multipart forms). */
+const booleanish = z
+  .union([z.boolean(), z.enum(["true", "false"])])
+  .transform((value) => value === true || value === "true");
+
+// ---- Auth -----------------------------------------------------------------
+
+export const registerSchema = z.object({
+  name: trimmed(100).min(2, "Name must contain at least 2 characters"),
+  email,
+  password: z
+    .string()
+    .min(8, "Password must contain at least 8 characters")
+    .max(128, "Password must contain at most 128 characters"),
+});
+
+export const loginSchema = z.object({
+  email,
+  password: z.string().min(1, "Password is required").max(128),
+});
+
+// ---- Coffee shops ---------------------------------------------------------
+
+export const createCoffeeShopSchema = z.object({
+  name: trimmed(120).min(2, "Coffee shop name is required"),
+  phone: phone.optional().or(z.literal("").transform(() => undefined)),
+  address: optionalText(255),
+});
+
+// ---- Customers ------------------------------------------------------------
+
+export const createCustomerSchema = z.object({
+  name: optionalText(100),
+  phone,
+});
+
+// ---- Members --------------------------------------------------------------
+
+export const addMemberSchema = z.object({
+  email,
+  role: shopRole,
+});
+
+export const updateMemberRoleSchema = z.object({
+  role: shopRole,
+});
+
+// ---- Products -------------------------------------------------------------
+// Product creation is multipart/form-data, so numbers arrive as strings.
+
+export const createProductSchema = z.object({
+  name: trimmed(120).min(1, "Product name is required"),
+  description: optionalText(1000),
+  price: z.coerce
+    .number({ message: "Price must be a number" })
+    .positive("Price must be greater than 0")
+    .max(100000, "Price is too high"),
+  pointsReward: z.coerce
+    .number({ message: "Points reward must be a number" })
+    .int("Points reward must be a positive integer or 0")
+    .min(0, "Points reward must be a positive integer or 0")
+    .max(100000)
+    .default(0),
+});
+
+export const updateProductSchema = z.object({
+    name: trimmed(120).min(1, "Product name cannot be empty").optional(),
+    description: z.string().trim().max(1000).optional(),
+    price: z.coerce
+      .number({ message: "Price must be a number" })
+      .positive("Price must be greater than 0")
+      .max(100000)
+      .optional(),
+    pointsReward: z.coerce
+      .number({ message: "Points reward must be a number" })
+      .int()
+      .min(0)
+      .max(100000)
+      .optional(),
+    isActive: booleanish.optional(),
+});
+
+// ---- Points ---------------------------------------------------------------
+
+const id = z.string().trim().min(1).max(64);
+
+export const earnPointsSchema = z.object({
+  customerId: id,
+  productId: id,
+});
+
+export const redeemPointsSchema = z.object({
+  customerId: id,
+  points: z.coerce
+    .number({ message: "Points must be a positive integer" })
+    .int("Points must be a positive integer")
+    .positive("Points must be a positive integer")
+    .max(1000000),
+  note: optionalText(255),
+});

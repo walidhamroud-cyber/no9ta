@@ -18,6 +18,7 @@ import type {
   TransactionsResponse,
   User,
 } from './no9ta.models';
+import { environment } from '../../environments/environment';
 import { SessionService } from './session.service';
 
 interface ApiErrorBody {
@@ -30,7 +31,7 @@ interface ApiErrorBody {
 export class No9taApiService {
   private readonly http = inject(HttpClient);
   private readonly session = inject(SessionService);
-  private readonly apiBase = 'http://localhost:3000/api';
+  private readonly apiBase = environment.apiUrl;
 
   register(data: { name: string; email: string; password: string }) {
     return this.http.post<RegisterResponse>(`${this.apiBase}/auth/register`, data);
