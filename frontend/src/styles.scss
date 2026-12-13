@@ -951,3 +951,556 @@ td {
     min-width: 0;
   }
 }
+
+/* ---- Accessibility helper ------------------------------------------------ */
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+/* ---- Arguments without figures (home, login) ----------------------------- */
+.benefit-list {
+  padding: 0;
+  list-style: none;
+}
+
+.metric-strip.benefit-list li {
+  display: grid;
+  gap: 4px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: rgb(255 255 255 / 92%);
+  box-shadow: var(--shadow);
+  padding: 16px;
+}
+
+.auth-mini-dashboard.benefit-list li {
+  display: grid;
+  gap: 4px;
+  border-radius: 8px;
+  background: #f8fafc;
+  padding: 14px;
+}
+
+.benefit-list strong {
+  color: var(--ink);
+  font-size: 15px;
+  font-weight: 900;
+  line-height: 1.25;
+}
+
+.benefit-list span {
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1.4;
+}
+
+.example-badge {
+  justify-self: start;
+  margin: 0;
+  border-radius: 999px;
+  background: #fef3c7;
+  color: #92400e;
+  padding: 4px 10px;
+  font-size: 11px;
+  font-weight: 900;
+  text-transform: uppercase;
+}
+
+.public-footer {
+  width: min(1120px, calc(100% - 32px));
+  margin: 0 auto;
+  padding: 0 0 24px;
+}
+
+.forgot-link {
+  justify-self: start;
+  display: inline-flex;
+  min-height: 44px;
+  align-items: center;
+  margin-top: -6px;
+}
+
+/* ---- Forgot / reset password ---------------------------------------------- */
+.password-shell {
+  display: grid;
+  min-height: 100dvh;
+  place-items: center;
+  background:
+    linear-gradient(90deg, rgb(15 23 42 / 4%) 1px, transparent 1px),
+    linear-gradient(180deg, rgb(15 23 42 / 4%) 1px, transparent 1px),
+    var(--paper);
+  background-size: 44px 44px;
+  padding: 24px 12px;
+}
+
+.password-card {
+  display: grid;
+  width: min(440px, 100%);
+  gap: 20px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: #ffffff;
+  box-shadow: var(--shadow);
+  padding: 28px 24px;
+
+  h1 {
+    margin: 0;
+    font-size: 26px;
+    font-weight: 900;
+    line-height: 1.15;
+  }
+
+  .text-link {
+    justify-self: start;
+    display: inline-flex;
+    min-height: 44px;
+    align-items: center;
+  }
+}
+
+/* ---- Dashboard additions ------------------------------------------------------ */
+.form-hint {
+  margin: -4px 0 0;
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.45;
+}
+
+.form-actions,
+.row-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.form-actions .button--primary {
+  flex: 1 1 auto;
+}
+
+.button.button--cashier {
+  min-height: 52px;
+  font-size: 16px;
+}
+
+/* Stand-alone text links (header, panel heads) stay easy to tap. */
+.public-actions .text-link,
+.panel-head .text-link {
+  display: inline-flex;
+  min-height: 44px;
+  align-items: center;
+  padding: 0 4px;
+}
+
+.cell-action {
+  width: 1%;
+  text-align: right;
+  white-space: nowrap;
+}
+
+.row-edit-form {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
+  align-items: end;
+  gap: 12px;
+
+  label {
+    display: grid;
+    gap: 6px;
+    color: #334155;
+    font-size: 13px;
+    font-weight: 800;
+  }
+}
+
+tr.is-editing td {
+  background: #fff7f9;
+}
+
+.archived-section {
+  margin-top: 18px;
+  border-top: 1px solid var(--soft-line);
+  padding-top: 14px;
+
+  summary {
+    display: flex;
+    min-height: 44px;
+    align-items: center;
+    color: var(--ink);
+    font-weight: 900;
+    cursor: pointer;
+  }
+
+  .product-list {
+    margin-top: 10px;
+  }
+}
+
+.product-row--archived {
+  opacity: 0.85;
+}
+
+/* The base rule makes product/member rows flex: the grid templates above do
+   not apply, so size the pieces explicitly. */
+.product-row > img,
+.product-row > .product-fallback {
+  flex: 0 0 auto;
+}
+
+.product-row > div {
+  flex: 1 1 auto;
+}
+
+.product-row > span,
+.product-row > b {
+  flex: 0 0 auto;
+  white-space: nowrap;
+}
+
+/* ---- Tablet (768px) ------------------------------------------------------------ */
+@media (max-width: 1050px) {
+  .side-nav button {
+    flex: 0 0 auto;
+    min-width: 132px;
+  }
+}
+
+/* ---- Phone (375px) and small tablets -------------------------------------------- */
+@media (max-width: 820px) {
+  input,
+  select,
+  textarea {
+    font-size: 16px; /* iOS does not zoom into 16px fields */
+  }
+
+  .button {
+    min-height: 48px;
+  }
+
+  .auth-panel {
+    margin: 0 12px 24px;
+    padding: 18px;
+  }
+
+  .auth-brand {
+    gap: 22px;
+  }
+
+  .workspace-main {
+    gap: 16px;
+  }
+
+  .panel {
+    padding: 16px;
+  }
+
+  /* Sidebar becomes a compact header: logo + shop on one line, tabs scroll. */
+  .sidebar {
+    position: sticky;
+    z-index: 30;
+    top: 0;
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 10px 12px;
+    padding: 10px 12px;
+  }
+
+  .shop-switcher {
+    padding: 6px 10px;
+  }
+
+  .shop-switcher span {
+    display: none;
+  }
+
+  .shop-switcher strong {
+    font-size: 14px;
+  }
+
+  .side-nav {
+    grid-column: 1 / -1;
+    order: 3;
+    gap: 6px;
+    padding-bottom: 2px;
+    scrollbar-width: none;
+  }
+
+  .side-nav button {
+    min-width: 0;
+    min-height: 44px;
+    grid-template-columns: auto;
+    padding: 6px 14px;
+  }
+
+  .side-nav button span {
+    display: none;
+  }
+
+  .sidebar-logout {
+    min-height: 40px;
+    padding: 0 12px;
+  }
+
+  .kpi-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+  }
+
+  .kpi-card {
+    padding: 14px;
+  }
+
+  .kpi-card strong {
+    font-size: 24px;
+  }
+
+  /* Cashier first on a phone: KPIs after the two cashier panels. */
+  .workspace-main:has(.dashboard-grid) {
+    display: flex;
+    flex-direction: column;
+  }
+
+  .workspace-main:has(.dashboard-grid) .kpi-grid {
+    order: 2;
+  }
+
+  .workspace-main:has(.dashboard-grid) .dashboard-grid {
+    order: 1;
+  }
+
+  .workspace-main:has(.dashboard-grid) .topbar,
+  .workspace-main:has(.dashboard-grid) .notice,
+  .workspace-main:has(.dashboard-grid) .loading-band {
+    order: 0;
+  }
+
+  /* Rows wrap instead of overflowing. */
+  .product-row,
+  .member-row,
+  .transaction-row {
+    flex-wrap: wrap;
+  }
+
+  .product-row img,
+  .product-fallback {
+    width: 48px;
+    height: 48px;
+  }
+
+  .product-row > div {
+    flex: 1 1 calc(100% - 64px);
+  }
+
+  .product-row .row-actions,
+  .product-row .row-confirm,
+  .product-row > .button {
+    flex: 1 1 100%;
+  }
+
+  .product-row .row-actions .button,
+  .product-row .row-confirm .button {
+    flex: 1 1 0;
+  }
+
+  .member-row > div {
+    flex: 1 1 100%;
+  }
+
+  .member-row select {
+    flex: 1 1 auto;
+    width: auto;
+  }
+
+  .transaction-list--full .transaction-row > div {
+    flex: 1 1 calc(100% - 30px);
+  }
+
+  /* Customer table becomes a list of cards. */
+  .table--cards {
+    min-width: 0;
+  }
+
+  .table--cards thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+  }
+
+  .table--cards tr {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 2px 12px;
+    border-bottom: 1px solid var(--soft-line);
+    padding: 12px 2px;
+  }
+
+  .table--cards td {
+    border: 0;
+    padding: 0;
+  }
+
+  .table--cards td[data-label='Client'] {
+    color: var(--ink);
+    font-weight: 900;
+  }
+
+  .table--cards td[data-label='Points'] {
+    grid-column: 2;
+    grid-row: 1;
+    text-align: right;
+  }
+
+  .table--cards td[data-label='Inscrit'] {
+    display: none;
+  }
+
+  .table--cards .cell-action {
+    grid-column: 2;
+    grid-row: 2 / span 2;
+    align-self: center;
+    width: auto;
+  }
+
+  .table--cards tr.is-editing {
+    display: block;
+  }
+
+  .table--cards .cell-wrap {
+    max-width: none;
+  }
+
+  .row-edit-form {
+    grid-template-columns: 1fr;
+  }
+
+  .row-edit-form .row-confirm .button {
+    flex: 1 1 0;
+  }
+
+  .legal-shell .public-header {
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+}
+
+/* Action groups inside rows are flex rows (the generic "row > div" rule makes divs grids). */
+.product-row > .row-actions,
+.product-row > .row-confirm,
+.member-row > .row-confirm {
+  display: flex;
+  flex: 0 0 auto;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+/* The text block of a transaction takes the free space (left-aligned, not centred). */
+.transaction-row > div {
+  flex: 1 1 auto;
+}
+
+@media (max-width: 820px) {
+  .product-row > .row-actions,
+  .product-row > .row-confirm,
+  .member-row > .row-confirm {
+    flex: 1 1 100%;
+  }
+
+  /* Shop picker and "Actualiser" on one line: the cashier starts higher. */
+  .topbar-actions {
+    flex-direction: row;
+  }
+
+  .topbar-actions select {
+    flex: 1 1 auto;
+    width: auto;
+  }
+
+  .table--cards tr.is-editing,
+  .table--cards tr.is-editing td {
+    display: block;
+    width: 100%;
+  }
+}
+
+@media (max-width: 1050px) {
+  /* Never let a long shop name or the topbar row widen the page. */
+  .workspace-shell {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .workspace-main,
+  .topbar,
+  .topbar > div {
+    min-width: 0;
+  }
+}
+
+@media (max-width: 820px) {
+  /* Login on a phone: logo, then the form right away, then the presentation. */
+  .auth-shell {
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+    padding: 18px 0 24px;
+  }
+
+  .auth-brand {
+    display: contents;
+  }
+
+  .auth-brand > * {
+    margin-inline: 18px;
+  }
+
+  .auth-brand > .brand-link {
+    order: 0;
+  }
+
+  .auth-shell > .auth-panel {
+    order: 1;
+    align-self: stretch;
+    margin: 0 12px;
+  }
+
+  .auth-brand > .auth-story {
+    order: 2;
+  }
+
+  .auth-brand > .benefit-list {
+    order: 3;
+    max-width: none;
+  }
+
+  .auth-brand > app-legal-links {
+    order: 4;
+  }
+}
+
+/* Phone tab bar: a fade on the edge where more tabs are hidden. */
+@media (max-width: 1050px) {
+  .side-nav {
+    scroll-behavior: smooth;
+    scroll-padding-inline: 24px;
+  }
+
+  .side-nav--fade-right {
+    mask-image: linear-gradient(to right, #000 calc(100% - 40px), transparent);
+  }
+
+  .side-nav--fade-left {
+    mask-image: linear-gradient(to left, #000 calc(100% - 40px), transparent);
+  }
+
+  .side-nav--fade-left.side-nav--fade-right {
+    mask-image: linear-gradient(to right, transparent, #000 40px, #000 calc(100% - 40px), transparent);
+  }
+}
