@@ -8,7 +8,9 @@ import {
   errorHandler,
   notFoundHandler,
 } from "./middlewares/error.middleware.js";
-import authRoutes from "./routes/auth.routes.js";
+import { buildAuthRouter } from "./routes/auth.routes.js";
+import { sendPasswordResetEmail } from "./services/mail.service.js";
+import { prismaPasswordResetStore } from "./services/password-reset.store.js";
 import coffeeShopRoutes from "./routes/coffee-shop.routes.js";
 import productRoutes from "./routes/product.routes.js";
 import customerRoutes from "./routes/customer.routes.js";
@@ -77,7 +79,14 @@ app.get("/health", async (_req, res) => {
 
 app.use("/api", apiLimiter);
 
-app.use("/api/auth", authRoutes);
+app.use(
+  "/api/auth",
+  buildAuthRouter({
+    store: prismaPasswordResetStore,
+    sendEmail: sendPasswordResetEmail,
+    appUrl: env.appUrl,
+  })
+);
 
 app.use("/api/coffee-shops", coffeeShopRoutes);
 

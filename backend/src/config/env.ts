@@ -44,6 +44,37 @@ function positiveInt(name: string, fallback: number): number {
   return value;
 }
 
+/** SMTP settings, or null when SMTP_HOST is not set. */
+function smtpConfig() {
+  const host = process.env.SMTP_HOST?.trim();
+
+  if (!host) {
+    return null;
+  }
+
+  const port = positiveInt("SMTP_PORT", 587);
+
+  return {
+    host,
+    port,
+    /** true for port 465 (implicit TLS); 587 uses STARTTLS. */
+    secure: (process.env.SMTP_SECURE ?? String(port === 465)).trim() === "true",
+    user: process.env.SMTP_USER?.trim() || undefined,
+    pass: process.env.SMTP_PASS || undefined,
+  };
+}
+
+const corsOrigins = (process.env.CORS_ORIGINS ?? "http://localhost:4200")
+  .split(",")
+  .map((origin) => origin.trim())
+  .filter(Boolean);
+
+const smtp = smtpConfig();
+
+if (isProduction && !process.env.APP_URL) {
+  throw new Error("APP_URL is required in production (used in password reset links).");
+}
+
 export const env = {
   isProduction,
   /**
@@ -53,10 +84,13 @@ export const env = {
   registerRateLimit: positiveInt("REGISTER_RATE_LIMIT", isProduction ? 5 : 1000),
   port: Number(process.env.PORT ?? 3000),
   /** Comma-separated list of allowed browser origins, e.g. "https://app.no9ta.ma,https://no9ta.ma" */
-  corsOrigins: (process.env.CORS_ORIGINS ?? "http://localhost:4200")
-    .split(",")
-    .map((origin) => origin.trim())
-    .filter(Boolean),
+  corsOrigins,
+  /** Public URL of the Angular app, used to build password reset links. */
+  appUrl: (process.env.APP_URL ?? corsOrigins[0] ?? "http://localhost:4200").trim(),
+  smtp,
+  mailFrom: process.env.MAIL_FROM?.trim() || "No9ta <no-reply@no9ta.ma>",
+  /** Password reset requests per IP per hour. */
+  passwordResetRateLimit: positiveInt("PASSWORD_RESET_RATE_LIMIT", isProduction ? 5 : 100),
   /** Number of reverse proxies in front of the API (needed for correct client IPs in rate limiting). */
   trustProxy: Number(process.env.TRUST_PROXY ?? 0),
 };

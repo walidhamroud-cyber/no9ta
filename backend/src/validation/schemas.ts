@@ -76,6 +76,18 @@ export const loginSchema = z.object({
   password: z.string().min(1, "Password is required").max(128),
 });
 
+export const forgotPasswordSchema = z.object({
+  email,
+});
+
+export const resetPasswordSchema = z.object({
+  token: z.string().trim().min(10, "Invalid reset link").max(200, "Invalid reset link"),
+  password: z
+    .string()
+    .min(8, "Password must contain at least 8 characters")
+    .max(128, "Password must contain at most 128 characters"),
+});
+
 // ---- Coffee shops ---------------------------------------------------------
 
 export const createCoffeeShopSchema = z.object({

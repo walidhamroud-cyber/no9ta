@@ -31,6 +31,31 @@ export const registerLimiter = rateLimit({
   },
 });
 
+/**
+ * Password reset emails: PASSWORD_RESET_RATE_LIMIT requests per IP per hour
+ * (5 by default in production, 100 elsewhere).
+ */
+export const passwordResetLimiter = rateLimit({
+  windowMs: 60 * 60 * 1000,
+  limit: env.passwordResetRateLimit,
+  standardHeaders: "draft-8",
+  legacyHeaders: false,
+  message: {
+    message: "Too many password reset requests, please try again later",
+  },
+});
+
+/** Attempts to use a reset link: limits token guessing. */
+export const resetPasswordLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: 20,
+  standardHeaders: "draft-8",
+  legacyHeaders: false,
+  message: {
+    message: "Too many attempts, please try again in 15 minutes",
+  },
+});
+
 /** General safety net for the whole API. */
 export const apiLimiter = rateLimit({
   windowMs: 60 * 1000,
