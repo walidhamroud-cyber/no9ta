@@ -5,12 +5,14 @@
   "main": "index.js",
   "scripts": {
     "dev": "tsx watch src/server.ts",
+    "prebuild": "npm run db:generate",
     "build": "tsc",
     "start": "node dist/src/server.js",
     "db:generate": "prisma generate",
     "db:migrate:dev": "prisma migrate dev",
     "db:migrate:deploy": "prisma migrate deploy",
     "typecheck": "tsc --noEmit",
+    "pretest": "npm run db:generate",
     "test": "tsx --test test/*.test.ts",
     "cleanup:test-data": "tsx scripts/cleanup-test-data.ts"
   },
