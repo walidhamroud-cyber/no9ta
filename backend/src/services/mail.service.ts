@@ -25,19 +25,19 @@ function escapeHtml(value: string): string {
 }
 
 /**
- * Sends the reset link by SMTP. Without SMTP configuration the link is
- * written to the backend console in development, and an error is logged in
- * production (the link is never logged there).
+ * Sends the reset link by SMTP. Without SMTP (pilot), the link is only
+ * written to the server logs, in development and in production, so the team
+ * can pass it on to the merchant. It is never sent back to the browser: the
+ * API answers with the same generic message in every case.
  */
 export const sendPasswordResetEmail: SendResetEmail = async (to, link) => {
   const smtp = getTransporter();
 
   if (!smtp) {
-    if (env.isProduction) {
-      console.error("[mail] SMTP is not configured: password reset email NOT sent.");
-    } else {
-      console.log(`\n[mail] SMTP non configuré. Lien de réinitialisation pour ${to.email} :\n${link}\n`);
-    }
+    // One line, so it stays readable in Railway's log viewer.
+    console.warn(
+      `[mail] SMTP non configuré : email NON envoyé. Lien de réinitialisation pour ${to.email} (valable 1 h, usage unique) : ${link}`,
+    );
     return;
   }
 
