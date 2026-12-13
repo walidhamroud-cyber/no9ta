@@ -1,0 +1,89 @@
+:host {
+  display: block;
+}
+
+.legal-shell {
+  min-height: 100dvh;
+  background: var(--paper);
+  padding-bottom: 48px;
+}
+
+.legal-card {
+  display: grid;
+  width: min(820px, calc(100% - 32px));
+  gap: 14px;
+  margin: 0 auto;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: #ffffff;
+  padding: 32px;
+  line-height: 1.65;
+  overflow-wrap: anywhere;
+
+  h1 {
+    margin: 0;
+    font-size: 34px;
+    font-weight: 900;
+    line-height: 1.1;
+  }
+
+  h2 {
+    margin: 18px 0 6px;
+    font-size: 19px;
+    font-weight: 900;
+  }
+
+  p,
+  li {
+    margin: 0 0 8px;
+    color: #334155;
+  }
+
+  ul {
+    margin: 0;
+    padding-left: 20px;
+  }
+
+  a:not(.text-link) {
+    color: var(--secondary);
+    text-decoration: underline;
+  }
+}
+
+.legal-meta {
+  color: var(--muted) !important;
+  font-size: 14px;
+}
+
+.legal-placeholder {
+  border: 1px dashed var(--secondary);
+  border-radius: 8px;
+  background: #fff1f2;
+  padding: 12px 14px;
+}
+
+.legal-contact {
+  border-top: 1px solid var(--soft-line);
+  padding-top: 16px;
+}
+
+.is-current {
+  color: var(--ink);
+}
+
+.text-link {
+  display: inline-flex;
+  min-height: 44px;
+  align-items: center;
+}
+
+@media (max-width: 600px) {
+  .legal-card {
+    width: calc(100% - 24px);
+    padding: 20px 16px;
+
+    h1 {
+      font-size: 27px;
+    }
+  }
+}

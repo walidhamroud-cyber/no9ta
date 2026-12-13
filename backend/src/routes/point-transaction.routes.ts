@@ -11,11 +11,18 @@ import {
   authenticateToken,
 } from "../middlewares/auth.middleware.js";
 
+import { validateBody } from "../middlewares/validate.middleware.js";
+import {
+  earnPointsSchema,
+  redeemPointsSchema,
+} from "../validation/schemas.js";
+
 const router = Router();
 
 router.post(
   "/:coffeeShopId/transactions/earn",
   authenticateToken,
+  validateBody(earnPointsSchema),
   earn
 );
 router.get(
@@ -26,6 +33,7 @@ router.get(
 router.post(
   "/:coffeeShopId/transactions/redeem",
   authenticateToken,
+  validateBody(redeemPointsSchema),
   redeem
 );
 router.get(

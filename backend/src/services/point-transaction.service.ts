@@ -55,7 +55,7 @@ export async function earnPointsFromProduct(
         productId,
         type: "EARN",
         points: product.pointsReward,
-        note: `Points earned from product: ${product.name}`,
+        note: `Produit : ${product.name}`,
       },
     });
 
@@ -207,7 +207,7 @@ export async function redeemPoints(
             points: -points,
             note:
               note?.trim() ||
-              `Redeemed ${points} points`,
+              `Rachat de ${points} points`,
           },
         });
 

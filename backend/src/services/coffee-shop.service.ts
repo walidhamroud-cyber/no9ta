@@ -64,16 +64,15 @@ export async function createCoffeeShop(
       address: true,
       createdAt: true,
 
-      members: {
-        select: {
-          userId: true,
-          role: true,
-        },
-      },
+      updatedAt: true,
     },
   });
 
-  return coffeeShop;
+  // Same shape as getMyCoffeeShops(): the creator is the OWNER of the new shop.
+  return {
+    ...coffeeShop,
+    role: "OWNER" as const,
+  };
 }
 export async function getMyCoffeeShops(userId: string) {
   const memberships = await prisma.coffeeShopMember.findMany({

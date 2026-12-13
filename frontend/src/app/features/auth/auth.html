@@ -6,27 +6,28 @@
 
     <div class="auth-story">
       <p class="eyebrow">No9ta merchant</p>
-      <h1>Connecte ton equipe a un espace de fidelite rapide.</h1>
+      <h1>Connecte ton équipe à un espace de fidélité rapide.</h1>
       <p>
-        Gere tes clients, les points, les produits et l'equipe depuis une interface
-        preparee pour le backend existant.
+        Gère tes clients, les points, les produits et l'équipe depuis une seule interface.
       </p>
     </div>
 
-    <div class="auth-mini-dashboard">
-      <div>
-        <span>Points gagnes</span>
-        <strong>2 840</strong>
-      </div>
-      <div>
-        <span>Clients actifs</span>
-        <strong>168</strong>
-      </div>
-      <div>
-        <span>Rachat moyen</span>
-        <strong>45 pts</strong>
-      </div>
-    </div>
+    <ul class="auth-mini-dashboard benefit-list">
+      <li>
+        <strong>Client inscrit en 10 secondes</strong>
+        <span>Un téléphone suffit, le nom est facultatif.</span>
+      </li>
+      <li>
+        <strong>Points attribués en un clic</strong>
+        <span>Recherche par les 4 derniers chiffres à la caisse.</span>
+      </li>
+      <li>
+        <strong>Une équipe, trois rôles</strong>
+        <span>Propriétaire, manager et équipier.</span>
+      </li>
+    </ul>
+
+    <app-legal-links />
   </section>
 
   <section class="auth-panel" aria-label="Authentification">
@@ -56,6 +57,7 @@
             name="name"
             autocomplete="name"
             [(ngModel)]="form.name"
+            [attr.maxlength]="maxNameLength"
             placeholder="Walid"
           />
         </label>
@@ -79,21 +81,29 @@
           name="password"
           autocomplete="current-password"
           [(ngModel)]="form.password"
-          placeholder="8 caracteres minimum"
+          placeholder="8 caractères minimum"
         />
       </label>
 
+      @if (mode === 'login') {
+        <a routerLink="/mot-de-passe-oublie" class="text-link forgot-link">Mot de passe oublié ?</a>
+      }
+
+      @if (success) {
+        <p class="notice notice--success" role="status">{{ success }}</p>
+      }
+
       @if (error) {
-        <p class="notice notice--danger">{{ error }}</p>
+        <p class="notice notice--danger" role="alert">{{ error }}</p>
       }
 
       <button type="submit" class="button button--primary button--full" [disabled]="loading">
-        {{ loading ? 'Chargement...' : mode === 'login' ? 'Se connecter' : 'Creer le compte' }}
+        {{ loading ? 'Chargement...' : mode === 'login' ? 'Se connecter' : 'Créer le compte' }}
       </button>
     </form>
 
     <button type="button" class="button button--ghost button--full" (click)="startDemo()">
-      Entrer en demo
+      Entrer en démo
     </button>
   </section>
 </main>

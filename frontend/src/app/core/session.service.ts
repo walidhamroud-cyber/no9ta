@@ -9,7 +9,7 @@ const DEMO_KEY = 'no9ta.demo';
 
 const demoUser: User = {
   id: 'demo-user',
-  name: 'Equipe No9ta',
+  name: 'Équipe No9ta',
   email: 'demo@no9ta.local',
   role: 'USER',
 };

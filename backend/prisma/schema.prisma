@@ -32,6 +32,7 @@ model User {
   passwordHash String
   role         PlatformRole       @default(USER)
   memberships  CoffeeShopMember[]
+  passwordResetTokens PasswordResetToken[]
   createdAt    DateTime           @default(now())
   updatedAt    DateTime           @updatedAt
 }
@@ -121,4 +122,20 @@ model PointTransaction {
 
   @@index([customerId, createdAt])
   @@index([coffeeShopId, createdAt])
+}
+
+
+/// One-time password reset link. Only the SHA-256 hash of the token is stored.
+model PasswordResetToken {
+  id        String    @id @default(cuid())
+  userId    String
+  tokenHash String    @unique @db.Char(64)
+  expiresAt DateTime
+  usedAt    DateTime?
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  createdAt DateTime @default(now())
+
+  @@index([userId])
 }

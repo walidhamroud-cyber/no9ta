@@ -1,0 +1,71 @@
+@if (selected(); as customer) {
+  <div class="picked-customer" [attr.aria-label]="label() + ' choisi'">
+    <div>
+      <span class="picked-customer__label">{{ label() }}</span>
+      <strong [title]="displayName(customer)">{{ displayName(customer) }}</strong>
+      <small>{{ formatPhone(customer.phone) }}</small>
+    </div>
+    <b class="picked-customer__balance">{{ customer.pointsBalance }} pts</b>
+    <button type="button" class="button button--secondary" (click)="change()">Changer</button>
+  </div>
+} @else {
+  <div class="customer-search">
+    <label [for]="id + '-input'">{{ label() }}</label>
+    <input
+      #searchInput
+      [id]="id + '-input'"
+      type="search"
+      inputmode="search"
+      autocomplete="off"
+      enterkeyhint="search"
+      role="combobox"
+      aria-autocomplete="list"
+      [attr.aria-expanded]="open() && term().trim() !== ''"
+      [attr.aria-controls]="id + '-list'"
+      [attr.aria-activedescendant]="activeOptionId()"
+      placeholder="4 derniers chiffres ou nom"
+      [value]="term()"
+      (input)="onInput($any($event.target).value)"
+      (keydown)="onKeydown($event)"
+      (focus)="open.set(true)"
+      (blur)="onBlur()"
+    />
+
+    @if (open() && term().trim()) {
+      <div class="customer-search__panel">
+        <ul class="customer-search__list" role="listbox" [id]="id + '-list'" [attr.aria-label]="'Résultats pour ' + term()">
+          @for (customer of results(); track customer.id; let index = $index) {
+            <li
+              role="option"
+              [id]="id + '-option-' + index"
+              [attr.aria-selected]="index === activeIndex()"
+              [class.is-active]="index === activeIndex()"
+              (mousedown)="$event.preventDefault()"
+              (click)="choose(customer)"
+              (mouseenter)="activeIndex.set(index)"
+            >
+              <span>
+                <strong>{{ displayName(customer) }}</strong>
+                <small>{{ formatPhone(customer.phone) }}</small>
+              </span>
+              <b>{{ customer.pointsBalance }} pts</b>
+            </li>
+          }
+        </ul>
+
+        @if (searching() && results().length === 0) {
+          <p class="customer-search__status">Recherche...</p>
+        } @else if (failed()) {
+          <p class="customer-search__status customer-search__status--danger">Recherche impossible. Réessaie.</p>
+        } @else if (searched() && results().length === 0) {
+          <div class="customer-search__empty">
+            <p>Aucun client ne correspond à « {{ term().trim() }} ».</p>
+            <button type="button" class="button button--primary" (mousedown)="$event.preventDefault()" (click)="requestAdd()">
+              Ajouter ce client
+            </button>
+          </div>
+        }
+      </div>
+    }
+  </div>
+}

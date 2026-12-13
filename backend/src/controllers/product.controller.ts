@@ -1,4 +1,4 @@
-import type { Response } from "express";
+import type { NextFunction, Request, Response } from "express";
 
 import type { AuthRequest } from "../middlewares/auth.middleware.js";
 
@@ -6,6 +6,8 @@ import {
   createProduct,
   getProductsByCoffeeShop,
   updateProduct,
+  type ImageStorage,
+  type ProductStore,
 } from "../services/product.service.js";
 
 import {
@@ -135,115 +137,40 @@ export async function create(
     });
   }
 }
-export async function getByCoffeeShop(
-  req: AuthRequest,
-  res: Response
-) {
-  try {
-    const { coffeeShopId } = req.params;
-
-    if (!coffeeShopId) {
-      return res.status(400).json({
-        message: "Coffee shop ID is required",
-      });
+/** GET .../products (active) or .../products/archived. */
+export function listProductsHandler(store: ProductStore, archived: boolean) {
+  return async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const products = await getProductsByCoffeeShop(store, String(req.params.coffeeShopId), archived);
+      return res.status(200).json({ products });
+    } catch (error) {
+      next(error);
     }
-
-    const products = await getProductsByCoffeeShop(
-      coffeeShopId
-    );
-
-    return res.status(200).json({
-      products,
-    });
-  } catch (error) {
-    console.error(error);
-
-    return res.status(500).json({
-      message: "Internal server error",
-    });
-  }
+  };
 }
-export async function update(
-  req: AuthRequest,
-  res: Response
-) {
-  try {
-    if (!req.user) {
-      return res.status(401).json({
-        message: "Authentication required",
+
+/** PATCH .../products/:productId, JSON or multipart (optional "image" file). Role checked by the route. */
+export function updateProductHandler(deps: { store: ProductStore; images: ImageStorage }) {
+  return async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const product = await updateProduct(
+        deps,
+        String(req.params.coffeeShopId),
+        String(req.params.productId),
+        req.body,
+        req.file?.buffer
+      );
+
+      return res.status(200).json({
+        message: "Product updated successfully",
+        product,
       });
-    }
-
-    const { coffeeShopId, productId } = req.params;
-
-    if (!coffeeShopId || !productId) {
-      return res.status(400).json({
-        message: "Coffee shop ID and product ID are required",
-      });
-    }
-
-    const {
-      name,
-      description,
-      price,
-      pointsReward,
-      isActive,
-    } = req.body;
-
-    const product = await updateProduct(
-      req.user.userId,
-      coffeeShopId,
-      productId,
-      {
-        name,
-
-        description,
-
-        price:
-          price !== undefined
-            ? Number(price)
-            : undefined,
-
-        pointsReward:
-          pointsReward !== undefined
-            ? Number(pointsReward)
-            : undefined,
-
-        isActive,
+    } catch (error) {
+      if (error instanceof Error && error.message === "PRODUCT_NOT_FOUND") {
+        return res.status(404).json({ message: "Product not found" });
       }
-    );
 
-    return res.status(200).json({
-      message: "Product updated successfully",
-      product,
-    });
-  } catch (error) {
-    if (
-      error instanceof Error &&
-      error.message === "PRODUCT_NOT_FOUND"
-    ) {
-      return res.status(404).json({
-        message: "Product not found",
-      });
+      next(error);
     }
-
-    if (
-      error instanceof Error &&
-      (
-        error.message === "NOT_MEMBER" ||
-        error.message === "FORBIDDEN"
-      )
-    ) {
-      return res.status(403).json({
-        message:
-          "You don't have permission to update products",
-      });
-    }
-
-    console.error(error);
-
-    return res.status(500).json({
-      message: "Internal server error",
-    });
-  }
+  };
 }
