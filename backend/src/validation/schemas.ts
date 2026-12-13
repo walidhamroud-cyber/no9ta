@@ -103,6 +103,20 @@ export const createCustomerSchema = z.object({
   phone: customerPhone,
 });
 
+/** Name: "" clears it. Phone: same rules as on creation. */
+export const updateCustomerSchema = z
+  .object({
+    name: z.string().trim().max(MAX_NAME_LENGTH, `Name must contain at most ${MAX_NAME_LENGTH} characters`).optional(),
+    phone: customerPhone.optional(),
+  })
+  .refine((data) => data.name !== undefined || data.phone !== undefined, "Nothing to update");
+
+/** GET .../customers?search=...&limit=... */
+export const customerSearchQuerySchema = z.object({
+  search: z.string().trim().max(80).optional(),
+  limit: z.coerce.number().int().min(1).max(50).optional(),
+});
+
 // ---- Members --------------------------------------------------------------
 
 export const addMemberSchema = z.object({
