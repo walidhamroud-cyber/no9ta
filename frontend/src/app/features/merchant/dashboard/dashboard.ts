@@ -1,17 +1,20 @@
 import { CommonModule, isPlatformBrowser } from '@angular/common';
 import {
+  AfterViewInit,
   ChangeDetectorRef,
   Component,
   ElementRef,
   OnDestroy,
   OnInit,
   PLATFORM_ID,
+  Injector,
   ViewChild,
+  afterNextRender,
   inject,
 } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
-import { MonoTypeOperatorFunction, finalize, forkJoin } from 'rxjs';
+import { MonoTypeOperatorFunction, Observable, finalize, forkJoin, map, of } from 'rxjs';
 
 import type {
   CoffeeShop,
@@ -28,15 +31,23 @@ import { translateTransactionNote } from '../../../core/server-messages';
 import {
   MAX_NAME_LENGTH,
   MAX_POINTS_PER_PRODUCT,
+  filterCustomers,
   formatPhone,
   isEmailTaken,
   isPhoneTaken,
   isValidEmail,
+  looksLikePhone,
   normalizeEmail,
   normalizeMoroccanPhone,
-  phoneSuffix,
+  roleLabel,
 } from '../../../core/validators';
+import { CustomerPicker } from '../../../shared/customer-picker/customer-picker';
 import { No9taLogo } from '../../../shared/no9ta-logo/no9ta-logo';
+
+type CashierSide = 'earn' | 'redeem';
+
+const INVALID_PHONE_MESSAGE =
+  'Téléphone invalide : utilise un mobile marocain (+212 6XX XXX XXX, +212 7..., 06... ou 07...).';
 
 type DashboardTab = 'overview' | 'customers' | 'products' | 'transactions' | 'team';
 type NoticeTone = 'info' | 'success' | 'danger';
@@ -59,11 +70,11 @@ const SUCCESS_NOTICE_DURATION = 4000;
 @Component({
   selector: 'app-dashboard',
   standalone: true,
-  imports: [CommonModule, FormsModule, No9taLogo],
+  imports: [CommonModule, FormsModule, No9taLogo, CustomerPicker],
   templateUrl: './dashboard.html',
   styleUrl: './dashboard.scss',
 })
-export class Dashboard implements OnInit, OnDestroy {
+export class Dashboard implements OnInit, AfterViewInit, OnDestroy {
   readonly session = inject(SessionService);
 
   private readonly api = inject(No9taApiService);
@@ -71,15 +82,51 @@ export class Dashboard implements OnInit, OnDestroy {
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
   private readonly cdr = inject(ChangeDetectorRef);
+  private readonly injector = inject(Injector);
   private readonly browser = isPlatformBrowser(this.platformId);
 
   @ViewChild('productImageInput') private productImageInput?: ElementRef<HTMLInputElement>;
+  @ViewChild('productFormPanel') private productFormPanel?: ElementRef<HTMLElement>;
+  @ViewChild('customerPhoneInput') private customerPhoneInput?: ElementRef<HTMLInputElement>;
+  @ViewChild('customerNameInput') private customerNameInput?: ElementRef<HTMLInputElement>;
+  @ViewChild('earnPicker') private earnPicker?: CustomerPicker;
+  @ViewChild('redeemPicker') private redeemPicker?: CustomerPicker;
+  @ViewChild('sideNav') private sideNav?: ElementRef<HTMLElement>;
+
+  /** Phone tab bar: fades show that more tabs are hidden on that side. */
+  navFadeLeft = false;
+  navFadeRight = false;
 
   private noticeTimer: ReturnType<typeof setTimeout> | undefined;
 
   readonly maxNameLength = MAX_NAME_LENGTH;
   readonly maxPointsPerProduct = MAX_POINTS_PER_PRODUCT;
   readonly formatPhone = formatPhone;
+  readonly roleLabel = roleLabel;
+
+  /** Customers chosen in the two cashier panels. */
+  earnCustomer: Customer | null = null;
+  redeemCustomer: Customer | null = null;
+  /** Set when "Ajouter ce client" was used from a cashier panel: the new customer is selected there. */
+  private cashierAddTarget: CashierSide | null = null;
+
+  /** Cashier search: the API in API mode (8 results max), a local filter in demo mode. */
+  readonly searchCustomers = (term: string): Observable<Customer[]> =>
+    this.isDemoMode()
+      ? of(filterCustomers(this.customers, term))
+      : this.api.searchCustomers(this.activeShopId, term).pipe(map((response) => response.customers));
+
+  /** Customer being edited in the Clients table. */
+  editingCustomerId: string | null = null;
+  customerEdit = { name: '', phone: '' };
+
+  /** Product loaded in the product form for editing (null: the form creates a product). */
+  editingProductId: string | null = null;
+
+  archivedProducts: Product[] = [];
+  archivedLoaded = false;
+  archivedLoading = false;
+  archivedOpen = false;
 
   pendingConfirm: PendingConfirm | null = null;
 
@@ -126,12 +173,10 @@ export class Dashboard implements OnInit, OnDestroy {
   };
 
   earnForm = {
-    customerId: '',
     productId: '',
   };
 
   redeemForm = {
-    customerId: '',
     points: 25,
     note: '',
   };
@@ -174,14 +219,97 @@ export class Dashboard implements OnInit, OnDestroy {
     return this.activeShop?.role === 'OWNER';
   }
 
+  ngAfterViewInit(): void {
+    if (this.browser) {
+      setTimeout(() => this.updateNavFades());
+    }
+  }
+
   ngOnDestroy(): void {
     clearTimeout(this.noticeTimer);
   }
 
   setTab(tab: DashboardTab): void {
+    const changed = tab !== this.activeTab;
+
     this.activeTab = tab;
     this.clearNotice();
     this.pendingConfirm = null;
+    this.cashierAddTarget = null;
+    this.editingCustomerId = null;
+
+    if (changed && this.browser) {
+      // A new tab starts at the top: coming back to "Vue globale" from the bottom
+      // of the customer list must show the cashier.
+      window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
+      this.revealActiveTab();
+    }
+  }
+
+  /** Scrolls the tab bar (phone) so the active tab is fully visible, then updates the fades. */
+  revealActiveTab(): void {
+    const nav = this.sideNav?.nativeElement;
+
+    if (!nav) {
+      return;
+    }
+
+    const index = this.navItems.findIndex((item) => item.id === this.activeTab);
+    const button = nav.querySelectorAll<HTMLElement>('button')[index];
+
+    if (button && nav.scrollWidth > nav.clientWidth) {
+      const margin = 24; // keep clear of the fade
+      const left = button.offsetLeft - nav.offsetLeft;
+      const right = left + button.offsetWidth;
+
+      if (left - margin < nav.scrollLeft) {
+        nav.scrollLeft = Math.max(0, left - margin);
+      } else if (right + margin > nav.scrollLeft + nav.clientWidth) {
+        nav.scrollLeft = right + margin - nav.clientWidth;
+      }
+    }
+
+    this.updateNavFades();
+  }
+
+  updateNavFades(): void {
+    const nav = this.sideNav?.nativeElement;
+
+    if (!nav) {
+      return;
+    }
+
+    this.navFadeLeft = nav.scrollLeft > 2;
+    this.navFadeRight = nav.scrollLeft + nav.clientWidth < nav.scrollWidth - 2;
+    this.cdr.markForCheck();
+  }
+
+  selectCashierCustomer(side: CashierSide, customer: Customer | null): void {
+    if (side === 'earn') {
+      this.earnCustomer = customer;
+    } else {
+      this.redeemCustomer = customer;
+    }
+  }
+
+  /**
+   * "Ajouter ce client" from a cashier search: open the Clients form with what
+   * was typed (phone or name); once created, the customer is selected back in
+   * the cashier panel.
+   */
+  addCustomerFromCashier(side: CashierSide, term: string): void {
+    this.setTab('customers');
+    this.cashierAddTarget = side;
+    this.customerForm = looksLikePhone(term) ? { name: '', phone: term } : { name: term, phone: '' };
+    this.setNotice('info', 'Complète la fiche puis valide : le client sera sélectionné à la caisse.');
+
+    if (this.browser) {
+      // Phone already typed at the cashier: the name is what is left to fill.
+      // The Clients form only exists after the next render.
+      afterNextRender(() => (this.customerForm.phone ? this.customerNameInput : this.customerPhoneInput)?.nativeElement.focus(), {
+        injector: this.injector,
+      });
+    }
   }
 
   loadWorkspace(): void {
@@ -214,6 +342,9 @@ export class Dashboard implements OnInit, OnDestroy {
 
   selectShop(shopId: string): void {
     this.activeShopId = shopId;
+    this.earnCustomer = null;
+    this.redeemCustomer = null;
+    this.cancelEditProduct();
 
     if (this.dataMode === 'demo') {
       this.refreshStatsFromLocal();
@@ -227,14 +358,6 @@ export class Dashboard implements OnInit, OnDestroy {
     this.clearNotice();
     this.pendingConfirm = null;
     this.loadWorkspace();
-  }
-
-  /** Customer label in the cashier dropdowns: name + end of phone, to tell homonyms apart. */
-  customerOptionLabel(customer: Customer): string {
-    const suffix = phoneSuffix(customer.phone);
-    const name = this.customerName(customer);
-
-    return customer.name?.trim() && suffix ? `${name} (...${suffix})` : name;
   }
 
   /** Second line of a transaction: product, otherwise the redeem note. */
@@ -312,67 +435,142 @@ export class Dashboard implements OnInit, OnDestroy {
       });
   }
 
-  createCustomer(): void {
-    const rawPhone = this.customerForm.phone.trim();
-    const name = this.customerForm.name.trim();
+  /**
+   * Same rules for creating and editing a customer: Moroccan mobile, name of
+   * 80 characters max, phone not used by another customer of the shop.
+   * Returns the cleaned values, or null after showing the error.
+   */
+  private validateCustomer(
+    rawName: string,
+    rawPhone: string,
+    excludeCustomerId?: string,
+  ): { name: string; phone: string } | null {
+    const name = rawName.trim();
 
-    if (!this.activeShopId || !rawPhone) {
+    if (!this.activeShopId || !rawPhone.trim()) {
       this.setNotice('danger', 'Le téléphone client est requis.');
-      return;
+      return null;
     }
 
     const phone = normalizeMoroccanPhone(rawPhone);
 
     if (!phone) {
-      this.setNotice(
-        'danger',
-        'Téléphone invalide : utilise un mobile marocain (+212 6XX XXX XXX, +212 7..., 06... ou 07...).',
-      );
-      return;
+      this.setNotice('danger', INVALID_PHONE_MESSAGE);
+      return null;
     }
 
     if (name.length > MAX_NAME_LENGTH) {
       this.setNotice('danger', `Le nom ne doit pas dépasser ${MAX_NAME_LENGTH} caractères.`);
-      return;
+      return null;
     }
 
-    if (isPhoneTaken(phone, this.customers.map((customer) => customer.phone))) {
+    const otherPhones = this.customers
+      .filter((customer) => customer.id !== excludeCustomerId)
+      .map((customer) => customer.phone);
+
+    if (isPhoneTaken(phone, otherPhones)) {
       this.setNotice('danger', 'Ce téléphone est déjà utilisé par un autre client.');
+      return null;
+    }
+
+    return { name, phone };
+  }
+
+  createCustomer(): void {
+    const values = this.validateCustomer(this.customerForm.name, this.customerForm.phone);
+
+    if (!values) {
       return;
     }
 
     if (this.isDemoMode()) {
-      const customer: Customer = {
+      this.customerCreated({
         id: `demo-customer-${Date.now()}`,
-        name: name || null,
-        phone,
+        name: values.name || null,
+        phone: values.phone,
         pointsBalance: 0,
         createdAt: new Date().toISOString(),
-      };
-
-      this.customers = [customer, ...this.customers];
-      this.resetCustomerForm();
-      this.refreshStatsFromLocal();
-      this.setNotice('success', 'Client ajouté.');
+      });
       return;
     }
 
     this.busyAction = 'customer';
     this.api
-      .createCustomer(this.activeShopId, {
-        name,
-        phone,
-      })
+      .createCustomer(this.activeShopId, values)
       .pipe(this.settle())
       .subscribe({
-        next: ({ customer }) => {
-          this.customers = [customer, ...this.customers];
-          this.resetCustomerForm();
-          this.refreshStatsFromLocal();
-          this.setNotice('success', 'Client ajouté.');
-        },
+        next: ({ customer }) => this.customerCreated(customer),
         error: (error: unknown) => this.setNotice('danger', this.api.extractMessage(error)),
       });
+  }
+
+  private customerCreated(customer: Customer): void {
+    this.customers = [customer, ...this.customers];
+    this.resetCustomerForm();
+    this.refreshStatsFromLocal();
+
+    const target = this.cashierAddTarget;
+
+    if (target) {
+      // Back to the cashier with the new customer selected.
+      this.setTab('overview');
+      this.selectCashierCustomer(target, customer);
+      this.setNotice('success', 'Client ajouté et sélectionné.');
+      return;
+    }
+
+    this.setNotice('success', 'Client ajouté.');
+  }
+
+  startEditCustomer(customer: Customer): void {
+    this.editingCustomerId = customer.id;
+    this.customerEdit = { name: customer.name ?? '', phone: formatPhone(customer.phone) };
+    this.clearNotice();
+  }
+
+  cancelEditCustomer(): void {
+    this.editingCustomerId = null;
+  }
+
+  saveCustomer(customer: Customer): void {
+    const values = this.validateCustomer(this.customerEdit.name, this.customerEdit.phone, customer.id);
+
+    if (!values) {
+      return;
+    }
+
+    if (values.phone === customer.phone && values.name === (customer.name ?? '')) {
+      this.editingCustomerId = null;
+      return;
+    }
+
+    if (this.isDemoMode()) {
+      this.customerUpdated({ ...customer, name: values.name || null, phone: values.phone });
+      return;
+    }
+
+    this.busyAction = `customer-${customer.id}`;
+    // A previous error must not stay on screen while the new attempt is running.
+    this.clearNotice();
+    this.api
+      .updateCustomer(this.activeShopId, customer.id, values)
+      .pipe(this.settle())
+      .subscribe({
+        next: ({ customer: updated }) => this.customerUpdated(updated),
+        error: (error: unknown) => this.setNotice('danger', this.api.extractMessage(error)),
+      });
+  }
+
+  private customerUpdated(customer: Customer): void {
+    this.replaceCustomer(customer);
+    // Keep the names shown in the history in step.
+    this.transactions = this.transactions.map((transaction) =>
+      transaction.customer?.id === customer.id
+        ? { ...transaction, customer: { id: customer.id, name: customer.name, phone: customer.phone } }
+        : transaction,
+    );
+    this.editingCustomerId = null;
+    this.setNotice('success', 'Client modifié.');
   }
 
   selectProductImage(event: Event): void {
@@ -399,23 +597,171 @@ export class Dashboard implements OnInit, OnDestroy {
     reader.readAsDataURL(file);
   }
 
-  createProduct(): void {
+  /** Same rules for creating and editing a product. Returns null after showing the error. */
+  private validateProductForm(): { name: string; description: string; price: number; pointsReward: number } | null {
     const name = this.productForm.name.trim();
     const price = Number(this.productForm.price);
     const pointsReward = Number(this.productForm.pointsReward);
 
     if (!this.activeShopId || !name || this.productForm.price === null || !Number.isFinite(price) || price <= 0) {
       this.setNotice('danger', 'Nom et prix produit sont requis.');
-      return;
+      return null;
     }
 
     if (!Number.isInteger(pointsReward) || pointsReward < 0 || pointsReward > MAX_POINTS_PER_PRODUCT) {
-      this.setNotice(
-        'danger',
-        `Les points doivent être un entier entre 0 et ${MAX_POINTS_PER_PRODUCT}.`,
-      );
+      this.setNotice('danger', `Les points doivent être un entier entre 0 et ${MAX_POINTS_PER_PRODUCT}.`);
+      return null;
+    }
+
+    return { name, description: this.productForm.description.trim(), price, pointsReward };
+  }
+
+  submitProduct(): void {
+    if (this.editingProductId) {
+      this.saveProduct();
+    } else {
+      this.createProduct();
+    }
+  }
+
+  /** Loads a product in the form; the image stays unless a new one is chosen. */
+  startEditProduct(product: Product): void {
+    this.resetProductForm();
+    this.editingProductId = product.id;
+    this.productForm = {
+      name: product.name,
+      description: product.description ?? '',
+      price: Number(product.price),
+      pointsReward: product.pointsReward,
+      imageFile: null,
+      previewUrl: product.imageUrl ?? '',
+    };
+    this.pendingConfirm = null;
+    this.clearNotice();
+
+    // On a phone the form is above the list: bring it into view.
+    if (this.browser) {
+      setTimeout(() => this.productFormPanel?.nativeElement.scrollIntoView({ behavior: 'smooth', block: 'start' }));
+    }
+  }
+
+  cancelEditProduct(): void {
+    if (this.editingProductId) {
+      this.resetProductForm();
+    }
+  }
+
+  saveProduct(): void {
+    const productId = this.editingProductId;
+    const values = this.validateProductForm();
+
+    if (!productId || !values) {
       return;
     }
+
+    if (!this.canManageProducts) {
+      this.setNotice('danger', 'Rôle insuffisant pour modifier les produits.');
+      return;
+    }
+
+    if (this.isDemoMode()) {
+      const current = this.products.find((product) => product.id === productId);
+
+      if (current) {
+        this.productSaved({
+          ...current,
+          ...values,
+          description: values.description || null,
+          imageUrl: this.productForm.imageFile ? this.productForm.previewUrl : current.imageUrl,
+        });
+      }
+      return;
+    }
+
+    this.busyAction = 'product';
+    this.api
+      .updateProduct(this.activeShopId, productId, values, this.productForm.imageFile)
+      .pipe(this.settle())
+      .subscribe({
+        next: ({ product }) => this.productSaved(product),
+        error: (error: unknown) => this.setNotice('danger', this.api.extractMessage(error)),
+      });
+  }
+
+  private productSaved(product: Product): void {
+    this.products = this.products.map((item) => (item.id === product.id ? { ...item, ...product } : item));
+    this.resetProductForm();
+    this.setNotice('success', 'Produit modifié.');
+  }
+
+  /** Opening the "Produits archivés" section loads the list once (API mode). */
+  toggleArchived(event: Event): void {
+    this.archivedOpen = (event.target as HTMLDetailsElement).open;
+
+    if (this.archivedOpen) {
+      this.loadArchivedProducts();
+    }
+  }
+
+  private loadArchivedProducts(): void {
+    if (this.archivedLoaded || this.archivedLoading || this.isDemoMode() || !this.canManageProducts) {
+      return;
+    }
+
+    this.archivedLoading = true;
+    this.api
+      .getArchivedProducts(this.activeShopId)
+      .pipe(
+        finalize(() => {
+          this.archivedLoading = false;
+          this.cdr.markForCheck();
+        }),
+      )
+      .subscribe({
+        next: ({ products }) => {
+          this.archivedProducts = products;
+          this.archivedLoaded = true;
+        },
+        error: (error: unknown) => this.setNotice('danger', this.api.extractMessage(error)),
+      });
+  }
+
+  restoreProduct(product: Product): void {
+    if (!this.canManageProducts) {
+      this.setNotice('danger', 'Rôle insuffisant pour modifier les produits.');
+      return;
+    }
+
+    const restored = (updated: Product) => {
+      this.archivedProducts = this.archivedProducts.filter((item) => item.id !== product.id);
+      this.products = [{ ...product, ...updated, isActive: true }, ...this.products];
+      this.refreshStatsFromLocal();
+      this.setNotice('success', `${product.name} est de nouveau disponible.`);
+    };
+
+    if (this.isDemoMode()) {
+      restored(product);
+      return;
+    }
+
+    this.busyAction = `restore-${product.id}`;
+    this.api
+      .updateProduct(this.activeShopId, product.id, { isActive: true })
+      .pipe(this.settle())
+      .subscribe({
+        next: ({ product: updated }) => restored(updated),
+        error: (error: unknown) => this.setNotice('danger', this.api.extractMessage(error)),
+      });
+  }
+
+  createProduct(): void {
+    const values = this.validateProductForm();
+
+    if (!values) {
+      return;
+    }
+
+    const { name, price, pointsReward } = values;
 
     if (this.isDemoMode()) {
       const product: Product = {
@@ -437,7 +783,7 @@ export class Dashboard implements OnInit, OnDestroy {
     }
 
     if (!this.productForm.imageFile) {
-      this.setNotice('danger', 'Image produit requise pour le backend.');
+      this.setNotice('danger', 'Ajoute une image pour ce produit.');
       return;
     }
 
@@ -470,10 +816,28 @@ export class Dashboard implements OnInit, OnDestroy {
       return;
     }
 
-    if (this.isDemoMode()) {
+    const archived = () => {
       this.products = this.products.filter((item) => item.id !== product.id);
+
+      // Keep the archived section in step when it is already loaded.
+      if (this.archivedLoaded) {
+        this.archivedProducts = [{ ...product, isActive: false }, ...this.archivedProducts];
+      }
+
+      if (this.editingProductId === product.id) {
+        this.resetProductForm();
+      }
+
+      if (this.earnForm.productId === product.id) {
+        this.earnForm.productId = '';
+      }
+
       this.refreshStatsFromLocal();
       this.setNotice('success', 'Produit archivé.');
+    };
+
+    if (this.isDemoMode()) {
+      archived();
       return;
     }
 
@@ -482,23 +846,19 @@ export class Dashboard implements OnInit, OnDestroy {
       .updateProduct(this.activeShopId, product.id, { isActive: false })
       .pipe(this.settle())
       .subscribe({
-        next: () => {
-          this.products = this.products.filter((item) => item.id !== product.id);
-          this.refreshStatsFromLocal();
-          this.setNotice('success', 'Produit archivé.');
-        },
+        next: () => archived(),
         error: (error: unknown) => this.setNotice('danger', this.api.extractMessage(error)),
       });
   }
 
   earnPoints(): void {
-    if (!this.activeShopId || !this.earnForm.customerId || !this.earnForm.productId) {
-      this.setNotice('danger', 'Client et produit sont requis.');
+    if (!this.activeShopId || !this.earnCustomer || !this.earnForm.productId) {
+      this.setNotice('danger', 'Choisis un client et un produit.');
       return;
     }
 
     const product = this.products.find((item) => item.id === this.earnForm.productId);
-    const customer = this.customers.find((item) => item.id === this.earnForm.customerId);
+    const customer = this.earnCustomer;
 
     if (!product || !customer) {
       this.setNotice('danger', 'Sélection invalide.');
@@ -521,15 +881,15 @@ export class Dashboard implements OnInit, OnDestroy {
       this.replaceCustomer(updatedCustomer);
       this.transactions = [transaction, ...this.transactions];
       this.refreshStatsFromLocal();
-      this.setNotice('success', `${points} points ajoutés.`);
+      this.finishCashierOperation('earn', updatedCustomer, `${points} points ajoutés`);
       return;
     }
 
     this.busyAction = 'earn';
     this.api
       .earnPoints(this.activeShopId, {
-        customerId: this.earnForm.customerId,
-        productId: this.earnForm.productId,
+        customerId: customer.id,
+        productId: product.id,
       })
       .pipe(this.settle())
       .subscribe({
@@ -544,24 +904,38 @@ export class Dashboard implements OnInit, OnDestroy {
             ...this.transactions,
           ];
           this.refreshStatsFromLocal();
-          this.setNotice('success', `${product.pointsReward} points ajoutés.`);
+          this.finishCashierOperation('earn', updatedCustomer, `${product.pointsReward} points ajoutés`);
         },
         error: (error: unknown) => this.setNotice('danger', this.api.extractMessage(error)),
       });
   }
 
+  /**
+   * After "Valider les points" / "Utiliser": the confirmation names the customer
+   * and the new balance, then the panel is emptied and the cursor goes back to
+   * the search, so the next customer is never credited to the previous one.
+   */
+  private finishCashierOperation(side: CashierSide, customer: Customer, action: string): void {
+    this.setNotice(
+      'success',
+      `${action} : ${this.customerName(customer)}, nouveau solde ${customer.pointsBalance} pts.`,
+    );
+    this.selectCashierCustomer(side, null);
+    (side === 'earn' ? this.earnPicker : this.redeemPicker)?.focusSearch();
+  }
+
   redeemPoints(): void {
     const points = Number(this.redeemForm.points);
 
-    if (!this.activeShopId || !this.redeemForm.customerId || !Number.isInteger(points) || points <= 0) {
-      this.setNotice('danger', 'Client et points valides sont requis.');
+    const customer = this.redeemCustomer;
+
+    if (!this.activeShopId || !customer) {
+      this.setNotice('danger', 'Choisis un client.');
       return;
     }
 
-    const customer = this.customers.find((item) => item.id === this.redeemForm.customerId);
-
-    if (!customer) {
-      this.setNotice('danger', 'Client introuvable.');
+    if (!Number.isInteger(points) || points <= 0) {
+      this.setNotice('danger', 'Indique un nombre de points entier et positif.');
       return;
     }
 
@@ -587,14 +961,14 @@ export class Dashboard implements OnInit, OnDestroy {
       this.transactions = [transaction, ...this.transactions];
       this.redeemForm.note = '';
       this.refreshStatsFromLocal();
-      this.setNotice('success', `${points} points utilisés.`);
+      this.finishCashierOperation('redeem', updatedCustomer, `${points} points utilisés`);
       return;
     }
 
     this.busyAction = 'redeem';
     this.api
       .redeemPoints(this.activeShopId, {
-        customerId: this.redeemForm.customerId,
+        customerId: customer.id,
         points,
         note: this.redeemForm.note.trim(),
       })
@@ -612,7 +986,7 @@ export class Dashboard implements OnInit, OnDestroy {
           ];
           this.redeemForm.note = '';
           this.refreshStatsFromLocal();
-          this.setNotice('success', `${points} points utilisés.`);
+          this.finishCashierOperation('redeem', updatedCustomer, `${points} points utilisés`);
         },
         error: (error: unknown) => this.setNotice('danger', this.api.extractMessage(error)),
       });
@@ -714,7 +1088,7 @@ export class Dashboard implements OnInit, OnDestroy {
     this.pendingConfirm = null;
 
     if (member.role === 'OWNER') {
-      this.setNotice('danger', 'OWNER ne peut pas être retiré.');
+      this.setNotice('danger', 'Le propriétaire ne peut pas être retiré.');
       return;
     }
 
@@ -831,7 +1205,16 @@ export class Dashboard implements OnInit, OnDestroy {
           this.products = products.products;
           this.transactions = transactions.transactions;
           this.members = members.members;
+          // Selected customers may have changed (balance): take the fresh values.
+          this.earnCustomer = this.findFresh(this.earnCustomer);
+          this.redeemCustomer = this.findFresh(this.redeemCustomer);
+          this.archivedProducts = [];
+          this.archivedLoaded = false;
           this.primeForms();
+
+          if (this.archivedOpen) {
+            this.loadArchivedProducts();
+          }
         },
         error: (error: unknown) => {
           this.setNotice('danger', this.api.extractMessage(error));
@@ -870,6 +1253,12 @@ export class Dashboard implements OnInit, OnDestroy {
     this.activeShopId = 'demo-shop';
     this.customers = customers;
     this.products = products;
+    this.archivedProducts = [
+      { id: 'demo-product-4', name: 'Thé à la menthe', description: 'Recette de saison', price: 12, imageUrl: null, pointsReward: 5, isActive: false, createdAt: createdAt(200) },
+    ];
+    this.archivedLoaded = true;
+    this.earnCustomer = this.findFresh(this.earnCustomer);
+    this.redeemCustomer = this.findFresh(this.redeemCustomer);
     this.transactions = [
       this.buildTransaction('EARN', 12, customers[0], products[1], 'Produit : Latte', createdAt(2)),
       this.buildTransaction('REDEEM', -30, customers[1], null, 'Boisson offerte', createdAt(5)),
@@ -909,9 +1298,14 @@ export class Dashboard implements OnInit, OnDestroy {
   }
 
   private primeForms(): void {
-    this.earnForm.customerId = this.earnForm.customerId || this.customers[0]?.id || '';
-    this.earnForm.productId = this.earnForm.productId || this.products[0]?.id || '';
-    this.redeemForm.customerId = this.redeemForm.customerId || this.customers[0]?.id || '';
+    if (!this.products.some((product) => product.id === this.earnForm.productId)) {
+      this.earnForm.productId = this.products[0]?.id ?? '';
+    }
+  }
+
+  /** The same customer from the freshly loaded list (or null if they are gone). */
+  private findFresh(customer: Customer | null): Customer | null {
+    return customer ? (this.customers.find((item) => item.id === customer.id) ?? null) : null;
   }
 
   private buildTransaction(
@@ -939,6 +1333,15 @@ export class Dashboard implements OnInit, OnDestroy {
 
   private replaceCustomer(customer: Customer): void {
     this.customers = this.customers.map((item) => (item.id === customer.id ? customer : item));
+
+    // The cashier cards show the balance: keep them up to date.
+    if (this.earnCustomer?.id === customer.id) {
+      this.earnCustomer = customer;
+    }
+
+    if (this.redeemCustomer?.id === customer.id) {
+      this.redeemCustomer = customer;
+    }
   }
 
   private refreshStatsFromLocal(): void {
@@ -971,6 +1374,7 @@ export class Dashboard implements OnInit, OnDestroy {
   }
 
   private resetProductForm(): void {
+    this.editingProductId = null;
     this.productForm = {
       name: '',
       description: '',

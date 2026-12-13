@@ -88,6 +88,14 @@ export class No9taApiService {
     );
   }
 
+  getArchivedProducts(coffeeShopId: string) {
+    return this.http.get<ProductsResponse>(
+      `${this.apiBase}/coffee-shops/${encodeURIComponent(coffeeShopId)}/products/archived`,
+      this.authOptions(),
+    );
+  }
+
+  /** Edit, archive (isActive: false) or restore (isActive: true). With an image, sent as multipart. */
   updateProduct(
     coffeeShopId: string,
     productId: string,
@@ -98,12 +106,28 @@ export class No9taApiService {
       pointsReward: number;
       isActive: boolean;
     }>,
+    image?: File | null,
   ) {
+    let body: FormData | typeof data = data;
+
+    if (image) {
+      const formData = new FormData();
+
+      for (const [key, value] of Object.entries(data)) {
+        if (value !== undefined) {
+          formData.append(key, String(value));
+        }
+      }
+
+      formData.append('image', image);
+      body = formData;
+    }
+
     return this.http.patch<ProductResponse>(
       `${this.apiBase}/coffee-shops/${encodeURIComponent(coffeeShopId)}/products/${encodeURIComponent(
         productId,
       )}`,
-      data,
+      body,
       this.authOptions(),
     );
   }
@@ -113,6 +137,32 @@ export class No9taApiService {
       `${this.apiBase}/coffee-shops/${encodeURIComponent(coffeeShopId)}/customers`,
       this.authOptions(),
     );
+  }
+
+  /** Cashier search: part of the name or of the phone, at most 8 results. */
+  searchCustomers(coffeeShopId: string, search: string) {
+    return this.http.get<CustomersResponse>(
+      `${this.apiBase}/coffee-shops/${encodeURIComponent(coffeeShopId)}/customers`,
+      { ...this.authOptions(), params: { search } },
+    );
+  }
+
+  updateCustomer(coffeeShopId: string, customerId: string, data: { name?: string; phone?: string }) {
+    return this.http.patch<CustomerResponse>(
+      `${this.apiBase}/coffee-shops/${encodeURIComponent(coffeeShopId)}/customers/${encodeURIComponent(
+        customerId,
+      )}`,
+      data,
+      this.authOptions(),
+    );
+  }
+
+  forgotPassword(email: string) {
+    return this.http.post<{ message: string }>(`${this.apiBase}/auth/forgot-password`, { email });
+  }
+
+  resetPassword(token: string, password: string) {
+    return this.http.post<{ message: string }>(`${this.apiBase}/auth/reset-password`, { token, password });
   }
 
   createCustomer(coffeeShopId: string, data: { name?: string; phone: string }) {

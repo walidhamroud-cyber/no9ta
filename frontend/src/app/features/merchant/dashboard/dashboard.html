@@ -3,11 +3,19 @@
     <app-no9ta-logo size="sm" [showName]="true" />
 
     <div class="shop-switcher">
-      <span>Workspace</span>
-      <strong>{{ activeShop?.name || 'No shop' }}</strong>
+      <span>Espace</span>
+      <strong>{{ activeShop?.name || 'Aucun coffee shop' }}</strong>
     </div>
 
-    <nav class="side-nav" aria-label="Tableau de bord">
+    <nav
+      #sideNav
+      class="side-nav"
+      aria-label="Tableau de bord"
+      [class.side-nav--fade-left]="navFadeLeft"
+      [class.side-nav--fade-right]="navFadeRight"
+      (scroll)="updateNavFades()"
+      (window:resize)="updateNavFades()"
+    >
       @for (item of navItems; track item.id) {
         <button
           type="button"
@@ -26,15 +34,17 @@
   <section class="workspace-main">
     <header class="topbar">
       <div>
-        <p class="eyebrow">{{ dataMode === 'demo' ? 'Mode démo' : 'Mode API' }}</p>
-        <h1>{{ activeShop?.name || 'Configurer votre coffee shop' }}</h1>
+        @if (dataMode === 'demo') {
+          <p class="eyebrow">Mode démo</p>
+        }
+        <h1>{{ activeShop?.name || 'Configure ton coffee shop' }}</h1>
       </div>
 
       <div class="topbar-actions">
         @if (shops.length > 0) {
           <select name="activeShopId" [(ngModel)]="activeShopId" (ngModelChange)="selectShop($event)">
             @for (shop of shops; track shop.id) {
-              <option [value]="shop.id">{{ shop.name }} - {{ shop.role }}</option>
+              <option [value]="shop.id">{{ shop.name }} - {{ roleLabel(shop.role) }}</option>
             }
           </select>
         }
@@ -91,18 +101,13 @@
               </div>
 
               <form class="form-stack" (ngSubmit)="earnPoints()">
-                @if (customers.length > 0) {
-                  <label>
-                    Client
-                    <select name="earnCustomer" [(ngModel)]="earnForm.customerId">
-                      @for (customer of customers; track customer.id) {
-                        <option [value]="customer.id">{{ customerOptionLabel(customer) }} - {{ customer.pointsBalance }} pts</option>
-                      }
-                    </select>
-                  </label>
-                } @else {
-                  <p class="empty-text">Aucun client : ajoute-en un dans <button type="button" class="text-link" (click)="setTab('customers')">Clients</button></p>
-                }
+                <app-customer-picker
+                  #earnPicker
+                  [search]="searchCustomers"
+                  [selected]="earnCustomer"
+                  (selectedChange)="selectCashierCustomer('earn', $event)"
+                  (addCustomer)="addCustomerFromCashier('earn', $event)"
+                />
 
                 @if (products.length > 0) {
                   <label>
@@ -117,7 +122,7 @@
                   <p class="empty-text">Aucun produit : ajoute-en un dans <button type="button" class="text-link" (click)="setTab('products')">Produits</button></p>
                 }
 
-                <button type="submit" class="button button--primary" [disabled]="busyAction === 'earn' || customers.length === 0 || products.length === 0">
+                <button type="submit" class="button button--primary button--cashier" [disabled]="busyAction === 'earn' || !earnCustomer || products.length === 0">
                   Valider les points
                 </button>
               </form>
@@ -132,22 +137,17 @@
               </div>
 
               <form class="form-stack" (ngSubmit)="redeemPoints()">
-                @if (customers.length > 0) {
-                  <label>
-                    Client
-                    <select name="redeemCustomer" [(ngModel)]="redeemForm.customerId">
-                      @for (customer of customers; track customer.id) {
-                        <option [value]="customer.id">{{ customerOptionLabel(customer) }} - {{ customer.pointsBalance }} pts</option>
-                      }
-                    </select>
-                  </label>
-                } @else {
-                  <p class="empty-text">Aucun client : ajoute-en un dans <button type="button" class="text-link" (click)="setTab('customers')">Clients</button></p>
-                }
+                <app-customer-picker
+                  #redeemPicker
+                  [search]="searchCustomers"
+                  [selected]="redeemCustomer"
+                  (selectedChange)="selectCashierCustomer('redeem', $event)"
+                  (addCustomer)="addCustomerFromCashier('redeem', $event)"
+                />
 
                 <label>
                   Points
-                  <input name="redeemPoints" type="number" min="1" step="1" [(ngModel)]="redeemForm.points" />
+                  <input name="redeemPoints" type="number" inputmode="numeric" min="1" step="1" [(ngModel)]="redeemForm.points" />
                 </label>
 
                 <label>
@@ -155,7 +155,7 @@
                   <input name="redeemNote" type="text" [(ngModel)]="redeemForm.note" placeholder="Boisson offerte" />
                 </label>
 
-                <button type="submit" class="button button--secondary" [disabled]="busyAction === 'redeem' || customers.length === 0">
+                <button type="submit" class="button button--secondary button--cashier" [disabled]="busyAction === 'redeem' || !redeemCustomer">
                   Utiliser
                 </button>
               </form>
@@ -201,12 +201,13 @@
               <form class="form-stack" (ngSubmit)="createCustomer()">
                 <label>
                   Nom
-                  <input name="customerName" type="text" [(ngModel)]="customerForm.name" [attr.maxlength]="maxNameLength" placeholder="Amina Benali" />
+                  <input #customerNameInput name="customerName" type="text" [(ngModel)]="customerForm.name" [attr.maxlength]="maxNameLength" placeholder="Amina Benali" />
                 </label>
                 <label>
                   Téléphone
-                  <input name="customerPhone" type="tel" [(ngModel)]="customerForm.phone" placeholder="+212 600 000 000" />
+                  <input #customerPhoneInput name="customerPhone" type="tel" inputmode="tel" autocomplete="off" [(ngModel)]="customerForm.phone" placeholder="+212 600 000 000" />
                 </label>
+                <p class="form-hint">Le client est informé que son nom et son téléphone sont utilisés pour le programme de fidélité.</p>
                 <button type="submit" class="button button--primary" [disabled]="busyAction === 'customer'">Ajouter</button>
               </form>
             </article>
@@ -220,26 +221,51 @@
               </div>
 
               <div class="table-wrap">
-                <table>
+                <table class="table--cards">
                   <thead>
                     <tr>
                       <th>Client</th>
                       <th>Téléphone</th>
                       <th>Points</th>
                       <th>Inscrit</th>
+                      <th><span class="sr-only">Actions</span></th>
                     </tr>
                   </thead>
                   <tbody>
                     @for (customer of customers; track customer.id) {
-                      <tr>
-                        <td class="cell-wrap" [title]="customerName(customer)">{{ customerName(customer) }}</td>
-                        <td>{{ formatPhone(customer.phone) }}</td>
-                        <td><strong>{{ customer.pointsBalance }} pts</strong></td>
-                        <td>{{ formatDate(customer.createdAt) }}</td>
-                      </tr>
+                      @if (editingCustomerId === customer.id) {
+                        <tr class="is-editing">
+                          <td colspan="5">
+                            <form class="row-edit-form" (ngSubmit)="saveCustomer(customer)">
+                              <label>
+                                Nom
+                                <input name="editCustomerName" type="text" [(ngModel)]="customerEdit.name" [attr.maxlength]="maxNameLength" placeholder="Client sans nom" />
+                              </label>
+                              <label>
+                                Téléphone
+                                <input name="editCustomerPhone" type="tel" inputmode="tel" [(ngModel)]="customerEdit.phone" />
+                              </label>
+                              <div class="row-confirm">
+                                <button type="submit" class="button button--primary" [disabled]="busyAction === 'customer-' + customer.id">Enregistrer</button>
+                                <button type="button" class="button button--ghost" (click)="cancelEditCustomer()">Annuler</button>
+                              </div>
+                            </form>
+                          </td>
+                        </tr>
+                      } @else {
+                        <tr>
+                          <td class="cell-wrap" data-label="Client" [title]="customerName(customer)">{{ customerName(customer) }}</td>
+                          <td data-label="Téléphone">{{ formatPhone(customer.phone) }}</td>
+                          <td data-label="Points"><strong>{{ customer.pointsBalance }} pts</strong></td>
+                          <td data-label="Inscrit">{{ formatDate(customer.createdAt) }}</td>
+                          <td class="cell-action">
+                            <button type="button" class="button button--ghost" (click)="startEditCustomer(customer)" [attr.aria-label]="'Modifier ' + customerName(customer)">Modifier</button>
+                          </td>
+                        </tr>
+                      }
                     } @empty {
                       <tr>
-                        <td colspan="4">Aucun client.</td>
+                        <td colspan="5">Aucun client.</td>
                       </tr>
                     }
                   </tbody>
@@ -251,16 +277,16 @@
 
         @case ('products') {
           <section class="content-grid">
-            <article class="panel">
+            <article class="panel" #productFormPanel>
               <div class="panel-head">
                 <div>
                   <p class="eyebrow">Catalogue</p>
-                  <h2>Nouveau produit</h2>
+                  <h2>{{ editingProductId ? 'Modifier le produit' : 'Nouveau produit' }}</h2>
                 </div>
               </div>
 
               @if (canManageProducts) {
-              <form class="form-stack" (ngSubmit)="createProduct()">
+              <form class="form-stack" (ngSubmit)="submitProduct()">
                 <label>
                   Nom
                   <input name="productName" type="text" [(ngModel)]="productForm.name" placeholder="Latte" />
@@ -272,15 +298,15 @@
                 <div class="split-fields">
                   <label>
                     Prix
-                    <input name="productPrice" type="number" min="1" step="0.01" [(ngModel)]="productForm.price" placeholder="18.00" />
+                    <input name="productPrice" type="number" inputmode="decimal" min="1" step="0.01" [(ngModel)]="productForm.price" placeholder="18.00" />
                   </label>
                   <label>
                     Points
-                    <input name="productPoints" type="number" min="0" [max]="maxPointsPerProduct" step="1" [(ngModel)]="productForm.pointsReward" />
+                    <input name="productPoints" type="number" inputmode="numeric" min="0" [max]="maxPointsPerProduct" step="1" [(ngModel)]="productForm.pointsReward" />
                   </label>
                 </div>
                 <label>
-                  Image
+                  {{ editingProductId ? 'Nouvelle image (facultatif)' : 'Image' }}
                   <input #productImageInput type="file" name="productImage" accept="image/*" (change)="selectProductImage($event)" />
                 </label>
 
@@ -288,9 +314,14 @@
                   <img class="image-preview" [src]="productForm.previewUrl" alt="Aperçu produit" />
                 }
 
-                <button type="submit" class="button button--primary" [disabled]="busyAction === 'product'">
-                  {{ busyAction === 'product' ? 'Envoi...' : 'Ajouter' }}
-                </button>
+                <div class="form-actions">
+                  <button type="submit" class="button button--primary" [disabled]="busyAction === 'product'">
+                    {{ busyAction === 'product' ? 'Envoi...' : editingProductId ? 'Enregistrer' : 'Ajouter' }}
+                  </button>
+                  @if (editingProductId) {
+                    <button type="button" class="button button--ghost" (click)="cancelEditProduct()" [disabled]="busyAction === 'product'">Annuler</button>
+                  }
+                </div>
               </form>
               } @else {
                 <p class="empty-text">Réservé au propriétaire et au manager.</p>
@@ -320,7 +351,7 @@
                     <span>{{ formatMoney(product.price) }}</span>
                     <b>+{{ product.pointsReward }} pts</b>
                     @if (!canManageProducts) {
-                      <!-- STAFF cannot archive: no button at all. -->
+                      <!-- STAFF cannot edit or archive: no button at all. -->
                     } @else if (isConfirming('archive-product', product.id)) {
                       <div class="row-confirm" role="group" [attr.aria-label]="'Confirmer l\'archivage de ' + product.name">
                         <button type="button" class="button button--danger" (click)="archiveProduct(product)" [disabled]="busyAction === product.id">
@@ -329,15 +360,51 @@
                         <button type="button" class="button button--ghost" (click)="cancelConfirm()">Annuler</button>
                       </div>
                     } @else {
-                      <button type="button" class="button button--ghost" (click)="askConfirm('archive-product', product.id)" [disabled]="busyAction === product.id">
-                        Archiver
-                      </button>
+                      <div class="row-actions">
+                        <button type="button" class="button button--ghost" (click)="startEditProduct(product)" [disabled]="busyAction === product.id" [attr.aria-label]="'Modifier ' + product.name">
+                          Modifier
+                        </button>
+                        <button type="button" class="button button--ghost" (click)="askConfirm('archive-product', product.id)" [disabled]="busyAction === product.id" [attr.aria-label]="'Archiver ' + product.name">
+                          Archiver
+                        </button>
+                      </div>
                     }
                   </div>
                 } @empty {
                   <p class="empty-text">Aucun produit actif.</p>
                 }
               </div>
+
+              @if (canManageProducts) {
+                <details class="archived-section" [open]="archivedOpen" (toggle)="toggleArchived($event)">
+                  <summary>Produits archivés{{ archivedLoaded ? ' (' + archivedProducts.length + ')' : '' }}</summary>
+
+                  @if (archivedLoading) {
+                    <p class="empty-text">Chargement...</p>
+                  } @else {
+                    <div class="product-list">
+                      @for (product of archivedProducts; track product.id) {
+                        <div class="product-row product-row--archived">
+                          @if (product.imageUrl) {
+                            <img [src]="product.imageUrl" [alt]="product.name" />
+                          } @else {
+                            <span class="product-fallback">{{ product.name.charAt(0) }}</span>
+                          }
+                          <div>
+                            <strong [title]="product.name">{{ product.name }}</strong>
+                            <small>{{ formatMoney(product.price) }} - +{{ product.pointsReward }} pts</small>
+                          </div>
+                          <button type="button" class="button button--secondary" (click)="restoreProduct(product)" [disabled]="busyAction === 'restore-' + product.id" [attr.aria-label]="'Restaurer ' + product.name">
+                            Restaurer
+                          </button>
+                        </div>
+                      } @empty {
+                        <p class="empty-text">Aucun produit archivé.</p>
+                      }
+                    </div>
+                  }
+                </details>
+              }
             </article>
           </section>
         }
@@ -388,8 +455,8 @@
                 <label>
                   Rôle
                   <select name="memberRole" [(ngModel)]="memberForm.role">
-                    <option value="STAFF">STAFF</option>
-                    <option value="MANAGER">MANAGER</option>
+                    <option value="STAFF">{{ roleLabel('STAFF') }}</option>
+                    <option value="MANAGER">{{ roleLabel('MANAGER') }}</option>
                   </select>
                 </label>
                 <button type="submit" class="button button--primary" [disabled]="busyAction === 'member'">
@@ -418,11 +485,11 @@
                     </div>
 
                     @if (member.role === 'OWNER' || !canManageTeam) {
-                      <span class="role-pill">{{ member.role }}</span>
+                      <span class="role-pill">{{ roleLabel(member.role) }}</span>
                     } @else {
-                      <select [name]="'role-' + member.id" [ngModel]="member.role" (ngModelChange)="updateMemberRole(member, $event)">
-                        <option value="STAFF">STAFF</option>
-                        <option value="MANAGER">MANAGER</option>
+                      <select [name]="'role-' + member.id" [ngModel]="member.role" (ngModelChange)="updateMemberRole(member, $event)" [attr.aria-label]="'Rôle de ' + member.user.name">
+                        <option value="STAFF">{{ roleLabel('STAFF') }}</option>
+                        <option value="MANAGER">{{ roleLabel('MANAGER') }}</option>
                       </select>
                     }
 

@@ -59,3 +59,74 @@ export function isEmailTaken(email: string, existingEmails: readonly string[]): 
   const target = normalizeEmail(email);
   return existingEmails.some((existing) => normalizeEmail(existing) === target);
 }
+
+/** French label of a shop role (the API values stay OWNER / MANAGER / STAFF). */
+export function roleLabel(role: string | null | undefined): string {
+  switch (role) {
+    case 'OWNER':
+      return 'Propriétaire';
+    case 'MANAGER':
+      return 'Manager';
+    case 'STAFF':
+      return 'Équipier';
+    default:
+      return role ?? '';
+  }
+}
+
+/** Maximum number of customers shown by the cashier search. Mirrors the backend. */
+export const CUSTOMER_SEARCH_LIMIT = 8;
+
+/**
+ * Digits to look for in a phone, from what the cashier typed. Phones are stored
+ * as +212XXXXXXXXX, so a leading 0 or 00 is dropped ("0612" -> "612").
+ * Null when the term has fewer than 2 digits. Mirrors the backend.
+ */
+export function searchPhoneDigits(term: string): string | null {
+  let digits = term.replace(/\D/g, '');
+
+  if (digits.startsWith('00')) {
+    digits = digits.slice(2);
+  } else if (digits.startsWith('0')) {
+    digits = digits.slice(1);
+  }
+
+  return digits.length >= 2 ? digits : null;
+}
+
+function foldText(value: string): string {
+  return value
+    .normalize('NFD')
+    .replace(/[̀-ͯ]/g, '')
+    .toLowerCase()
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+/** Local version of the API search (demo mode): part of the name, or digits of the phone. */
+export function filterCustomers<T extends { name?: string | null; phone: string }>(
+  customers: readonly T[],
+  term: string,
+  limit = CUSTOMER_SEARCH_LIMIT,
+): T[] {
+  const text = foldText(term);
+
+  if (!text) {
+    return [];
+  }
+
+  const digits = searchPhoneDigits(term);
+
+  return customers
+    .filter(
+      (customer) =>
+        foldText(customer.name ?? '').includes(text) ||
+        (digits !== null && customer.phone.replace(/\D/g, '').includes(digits)),
+    )
+    .slice(0, limit);
+}
+
+/** True when the term looks like a phone number (to prefill "Ajouter ce client"). */
+export function looksLikePhone(term: string): boolean {
+  return /^[\d\s.+()-]+$/.test(term.trim()) && /\d/.test(term);
+}
