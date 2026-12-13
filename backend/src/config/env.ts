@@ -1,18 +1,18 @@
 import "dotenv/config";
 
+import { databaseConfig } from "./database-config.js";
+
 /**
  * Centralised environment configuration.
  * The server refuses to start if a required variable is missing,
  * so misconfigurations are caught at deploy time instead of at the first request.
  */
-const required = [
-  "DATABASE_HOST",
-  "DATABASE_USER",
-  "DATABASE_NAME",
-  "JWT_SECRET",
-] as const;
+const database = databaseConfig(process.env);
 
-const missing = required.filter((key) => !process.env[key]);
+const missing = [
+  ...(database ? [] : ["DATABASE_URL (or DATABASE_HOST, DATABASE_USER, DATABASE_NAME)"]),
+  ...(process.env.JWT_SECRET ? [] : ["JWT_SECRET"]),
+];
 
 if (missing.length > 0) {
   throw new Error(
@@ -77,6 +77,8 @@ if (isProduction && !process.env.APP_URL) {
 
 export const env = {
   isProduction,
+  /** Checked above: the server does not start without a database. */
+  database: database!,
   /**
    * Accounts that can be created per IP per hour. Strict in production,
    * high elsewhere so local testing is not blocked.
@@ -91,6 +93,9 @@ export const env = {
   mailFrom: process.env.MAIL_FROM?.trim() || "No9ta <no-reply@no9ta.ma>",
   /** Password reset requests per IP per hour. */
   passwordResetRateLimit: positiveInt("PASSWORD_RESET_RATE_LIMIT", isProduction ? 5 : 100),
-  /** Number of reverse proxies in front of the API (needed for correct client IPs in rate limiting). */
-  trustProxy: Number(process.env.TRUST_PROXY ?? 0),
+  /**
+   * Number of reverse proxies in front of the API (needed for correct client IPs
+   * in rate limiting). Default 1 in production (Railway), 0 locally.
+   */
+  trustProxy: Number(process.env.TRUST_PROXY ?? (isProduction ? 1 : 0)),
 };

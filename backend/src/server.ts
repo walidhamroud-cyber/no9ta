@@ -59,7 +59,11 @@ app.get("/", (_req, res) => {
   });
 });
 
-app.get("/health", async (_req, res) => {
+/**
+ * Health check (Railway healthcheckPath = /api/health): 200 when the API and
+ * the database answer, 503 otherwise. Registered before the API rate limit.
+ */
+async function health(_req: express.Request, res: express.Response) {
   try {
     await prisma.$queryRaw`SELECT 1`;
 
@@ -75,7 +79,10 @@ app.get("/health", async (_req, res) => {
       database: "disconnected",
     });
   }
-});
+}
+
+app.get("/health", health);
+app.get("/api/health", health);
 
 app.use("/api", apiLimiter);
 
