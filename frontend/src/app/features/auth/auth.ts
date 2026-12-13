@@ -1,12 +1,13 @@
-import { ChangeDetectorRef, Component, inject } from '@angular/core';
+import { ChangeDetectorRef, Component, OnInit, inject } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { Router, RouterLink } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { finalize, switchMap } from 'rxjs';
 
 import type { AuthResponse } from '../../core/no9ta.models';
 import { No9taApiService } from '../../core/no9ta-api.service';
 import { SessionService } from '../../core/session.service';
 import { MAX_NAME_LENGTH, isValidEmail, normalizeEmail } from '../../core/validators';
+import { LegalLinks } from '../../shared/legal-links/legal-links';
 import { No9taLogo } from '../../shared/no9ta-logo/no9ta-logo';
 
 type AuthMode = 'login' | 'register';
@@ -14,21 +15,23 @@ type AuthMode = 'login' | 'register';
 @Component({
   selector: 'app-auth',
   standalone: true,
-  imports: [FormsModule, RouterLink, No9taLogo],
+  imports: [FormsModule, RouterLink, No9taLogo, LegalLinks],
   templateUrl: './auth.html',
   styleUrl: './auth.scss',
 })
-export class AuthPage {
+export class AuthPage implements OnInit {
   private readonly api = inject(No9taApiService);
   private readonly router = inject(Router);
   private readonly session = inject(SessionService);
   private readonly cdr = inject(ChangeDetectorRef);
+  private readonly route = inject(ActivatedRoute);
 
   readonly maxNameLength = MAX_NAME_LENGTH;
 
   mode: AuthMode = 'login';
   loading = false;
   error = '';
+  success = '';
 
   form = {
     name: '',
@@ -36,13 +39,22 @@ export class AuthPage {
     password: '',
   };
 
+  ngOnInit(): void {
+    // Back from the "new password" page.
+    if (this.route.snapshot.queryParamMap.get('reinitialise') === '1') {
+      this.success = 'Mot de passe modifié. Connecte-toi avec ton nouveau mot de passe.';
+    }
+  }
+
   setMode(mode: AuthMode): void {
     this.mode = mode;
     this.error = '';
+    this.success = '';
   }
 
   submit(): void {
     this.error = '';
+    this.success = '';
 
     if (!this.form.email.trim() || !this.form.password) {
       this.error = 'Email et mot de passe sont requis.';

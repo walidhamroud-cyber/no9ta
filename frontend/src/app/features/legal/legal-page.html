@@ -1,0 +1,178 @@
+<!-- À faire valider par un juriste. Modèle à compléter (raison sociale, adresse, numéro CNDP). -->
+<main class="legal-shell">
+  <header class="public-header">
+    <a routerLink="/onboarding" aria-label="No9ta accueil">
+      <app-no9ta-logo size="sm" [showName]="true" />
+    </a>
+    <nav class="public-actions" aria-label="Pages légales">
+      <a routerLink="/confidentialite" class="text-link" [class.is-current]="kind === 'privacy'">Confidentialité</a>
+      <a routerLink="/conditions" class="text-link" [class.is-current]="kind === 'terms'">Conditions</a>
+    </nav>
+  </header>
+
+  <article class="legal-card">
+    @if (kind === 'privacy') {
+      <p class="eyebrow">Données personnelles</p>
+      <h1>Politique de confidentialité</h1>
+      <p class="legal-meta">Dernière mise à jour : {{ updatedAt }}</p>
+
+      <p class="legal-placeholder">
+        Déclaration auprès de la CNDP : <strong>[Numéro de déclaration CNDP]</strong>
+      </p>
+
+      <section>
+        <h2>1. Qui est responsable des données ?</h2>
+        <p>
+          No9ta est un service de programme de fidélité pour les coffee shops. Chaque coffee shop
+          qui utilise No9ta est responsable des données de ses clients ; No9ta les traite pour son compte.
+          Pour les comptes des commerçants, No9ta est responsable du traitement.
+        </p>
+        <p>Éditeur : <strong>[Raison sociale, adresse, RC / ICE]</strong></p>
+      </section>
+
+      <section>
+        <h2>2. Quelles données sont collectées ?</h2>
+        <ul>
+          <li>
+            <strong>Clients des coffee shops :</strong> numéro de téléphone, nom (facultatif),
+            solde de points et historique des points gagnés ou utilisés (date, produit, nombre de points).
+          </li>
+          <li>
+            <strong>Commerçants et leurs équipes :</strong> nom, adresse email, mot de passe
+            (stocké sous forme chiffrée, jamais en clair), rôle dans le coffee shop.
+          </li>
+          <li>
+            <strong>Coffee shops :</strong> nom, téléphone, adresse, produits et leurs photos.
+          </li>
+        </ul>
+        <p>No9ta ne collecte ni donnée bancaire, ni géolocalisation, ni donnée sensible.</p>
+      </section>
+
+      <section>
+        <h2>3. Pourquoi ?</h2>
+        <p>
+          Uniquement pour faire fonctionner le programme de fidélité : retrouver un client à la caisse,
+          lui attribuer des points, lui permettre de les utiliser, et donner au coffee shop une vue de son activité.
+          Les données ne sont ni vendues, ni utilisées pour de la publicité.
+        </p>
+        <p>
+          Le client est informé, lors de son inscription au comptoir, que son nom et son téléphone
+          sont utilisés pour le programme de fidélité.
+        </p>
+      </section>
+
+      <section>
+        <h2>4. Combien de temps ?</h2>
+        <ul>
+          <li>Données d'un client : tant qu'il participe au programme, puis au plus <strong>[3 ans]</strong> après sa dernière opération.</li>
+          <li>Compte commerçant : tant que le compte est actif, puis au plus <strong>[1 an]</strong> après sa fermeture.</li>
+          <li>Liens de réinitialisation de mot de passe : 1 heure, utilisables une seule fois.</li>
+        </ul>
+      </section>
+
+      <section>
+        <h2>5. Qui y a accès ?</h2>
+        <p>
+          Les membres de l'équipe du coffee shop, selon leur rôle (propriétaire, manager, équipier), et
+          les prestataires techniques de No9ta : hébergement de la base de données
+          <strong>[hébergeur, pays]</strong>, stockage des photos de produits (Cloudinary) et envoi d'emails
+          <strong>[prestataire SMTP]</strong>.
+        </p>
+      </section>
+
+      <section>
+        <h2>6. Tes droits (loi 09-08)</h2>
+        <p>
+          Conformément à la loi n° 09-08 relative à la protection des personnes physiques à l'égard
+          du traitement des données à caractère personnel, tu disposes :
+        </p>
+        <ul>
+          <li>d'un <strong>droit d'accès</strong> aux données qui te concernent ;</li>
+          <li>d'un <strong>droit de rectification</strong> si elles sont inexactes ;</li>
+          <li>d'un <strong>droit d'opposition</strong>, pour des motifs légitimes, à leur traitement.</li>
+        </ul>
+        <p>
+          Client d'un coffee shop : adresse-toi au comptoir, ou écris-nous et nous transmettrons.
+          Pour toute demande : <a [href]="'mailto:' + contactEmail">{{ contactEmail }}</a>.
+          Nous répondons dans un délai de <strong>[30 jours]</strong>.
+          Tu peux aussi saisir la CNDP (www.cndp.ma).
+        </p>
+      </section>
+
+      <section>
+        <h2>7. Sécurité</h2>
+        <p>
+          Connexions chiffrées (HTTPS), mots de passe chiffrés, accès limité selon le rôle,
+          sauvegardes régulières <strong>[à préciser]</strong>.
+        </p>
+      </section>
+    } @else {
+      <p class="eyebrow">Utilisation du service</p>
+      <h1>Conditions d'utilisation</h1>
+      <p class="legal-meta">Dernière mise à jour : {{ updatedAt }}</p>
+
+      <section>
+        <h2>1. Objet</h2>
+        <p>
+          Ces conditions encadrent l'utilisation de No9ta, service en ligne de programme de fidélité
+          pour coffee shops, édité par <strong>[Raison sociale, adresse, RC / ICE]</strong>.
+          Créer un compte vaut acceptation de ces conditions.
+        </p>
+      </section>
+
+      <section>
+        <h2>2. Compte et équipe</h2>
+        <ul>
+          <li>Le propriétaire d'un coffee shop crée le compte et invite son équipe (manager, équipier).</li>
+          <li>Chacun garde son mot de passe confidentiel et prévient No9ta en cas d'usage frauduleux.</li>
+          <li>Le propriétaire est responsable des accès qu'il donne et des actions de son équipe.</li>
+        </ul>
+      </section>
+
+      <section>
+        <h2>3. Obligations du coffee shop</h2>
+        <ul>
+          <li>Informer ses clients que leur nom et leur téléphone sont utilisés pour le programme de fidélité.</li>
+          <li>Ne saisir que des informations exactes et utiles au programme.</li>
+          <li>Répondre aux demandes d'accès, de rectification et d'opposition de ses clients (voir la
+            <a routerLink="/confidentialite">politique de confidentialité</a>).</li>
+          <li>Définir lui-même les règles de son programme (points par produit, récompenses).</li>
+        </ul>
+      </section>
+
+      <section>
+        <h2>4. Points de fidélité</h2>
+        <p>
+          Les points n'ont aucune valeur monétaire, ne sont ni remboursables ni échangeables contre de l'argent,
+          et ne sont valables que dans le coffee shop qui les a attribués.
+        </p>
+      </section>
+
+      <section>
+        <h2>5. Disponibilité et responsabilité</h2>
+        <p>
+          No9ta fait ses meilleurs efforts pour que le service soit disponible et fiable, sans pouvoir
+          garantir une disponibilité permanente. <strong>[Limitation de responsabilité à préciser]</strong>
+        </p>
+      </section>
+
+      <section>
+        <h2>6. Tarifs, durée et résiliation</h2>
+        <p>
+          <strong>[Pilote gratuit / tarifs à préciser.]</strong> Le compte peut être fermé à tout moment
+          sur demande à <a [href]="'mailto:' + contactEmail">{{ contactEmail }}</a>.
+        </p>
+      </section>
+
+      <section>
+        <h2>7. Droit applicable</h2>
+        <p>Ces conditions sont soumises au droit marocain. <strong>[Tribunal compétent à préciser]</strong></p>
+      </section>
+    }
+
+    <p class="legal-contact">
+      Contact : <a [href]="'mailto:' + contactEmail">{{ contactEmail }}</a>
+    </p>
+    <a routerLink="/onboarding" class="text-link">Retour à l'accueil</a>
+  </article>
+</main>

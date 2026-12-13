@@ -22,26 +22,27 @@
         <button type="button" class="button button--secondary" (click)="startDemo()">Voir la démo</button>
       </div>
 
-      <dl class="metric-strip">
-        <div>
-          <dt>Clients</dt>
-          <dd>1.2k</dd>
-        </div>
-        <div>
-          <dt>Points actifs</dt>
-          <dd>48k</dd>
-        </div>
-        <div>
-          <dt>Produits</dt>
-          <dd>24</dd>
-        </div>
-      </dl>
+      <ul class="metric-strip benefit-list">
+        <li>
+          <strong>Inscription en 10 secondes</strong>
+          <span>Un téléphone suffit.</span>
+        </li>
+        <li>
+          <strong>Points en un clic</strong>
+          <span>Recherche par les 4 derniers chiffres.</span>
+        </li>
+        <li>
+          <strong>Sur tablette ou téléphone</strong>
+          <span>Rien à installer au comptoir.</span>
+        </li>
+      </ul>
     </div>
 
-    <div class="app-preview" aria-label="Aperçu No9ta">
+    <div class="app-preview" aria-label="Exemple d'écran No9ta, données fictives">
+      <p class="example-badge">Exemple</p>
       <div class="preview-bar">
-        <span>No9ta Café</span>
-        <strong>OWNER</strong>
+        <span>Café de l'exemple</span>
+        <strong>Propriétaire</strong>
       </div>
 
       <div class="preview-metrics">
@@ -74,4 +75,8 @@
       </div>
     </div>
   </section>
+
+  <footer class="public-footer">
+    <app-legal-links />
+  </footer>
 </main>

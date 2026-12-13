@@ -38,7 +38,7 @@ const EXACT: Record<string, string> = {
   'Owner cannot be removed': 'Le propriétaire ne peut pas être retiré.',
   'Owner role cannot be changed': 'Le rôle du propriétaire ne peut pas être modifié.',
   'Member not found': 'Membre introuvable.',
-  'Role must be MANAGER or STAFF': 'Le rôle doit être MANAGER ou STAFF.',
+  'Role must be MANAGER or STAFF': 'Le rôle doit être Manager ou Équipier.',
 
   // Customers
   'Customer already exists in this coffee shop': 'Ce téléphone est déjà utilisé par un autre client.',
@@ -72,6 +72,17 @@ const EXACT: Record<string, string> = {
   'Malformed JSON body': 'Requête invalide.',
   'Internal server error': 'Erreur du serveur. Réessaie dans un instant.',
   'Route not found': 'Action introuvable sur le serveur.',
+  'If an account exists for this email, a reset link has been sent':
+    "Si un compte existe avec cet email, un lien de réinitialisation vient d'être envoyé.",
+  'Invalid reset link': 'Ce lien de réinitialisation est invalide. Demande un nouveau lien.',
+  'This reset link has expired': 'Ce lien a expiré (validité : 1 heure). Demande un nouveau lien.',
+  'This reset link has already been used': 'Ce lien a déjà été utilisé. Demande un nouveau lien si besoin.',
+  'Password updated successfully': 'Mot de passe modifié.',
+  'Too many password reset requests, please try again later':
+    'Trop de demandes de réinitialisation : réessaie dans une heure.',
+  'Too many attempts, please try again in 15 minutes': 'Trop de tentatives : réessaie dans 15 minutes.',
+  'Nothing to update': 'Aucune modification à enregistrer.',
+  'Name must contain at most 80 characters': 'Le nom ne doit pas dépasser 80 caractères.',
   'Origin not allowed': "Cette adresse n'est pas autorisée à appeler le serveur.",
 };
 
